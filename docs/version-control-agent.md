@@ -78,20 +78,17 @@ The queue implementation and scheduling mechanism are open. A queue could start 
 directory/database-backed work list in the shared environment; it must survive process restarts and
 support concurrent workers.
 
-## Specialist jobs and boundaries
+## What the worker owns, and what it calls
 
-| responsibility | purpose | likely trigger | model role |
-|---|---|---|---|
-| GitHub audit/conflict | Harmonize code contributions and identify incompatible changes before merge | GitHub Action on a proposed change | Review context, explain conflicts, and propose bounded repairs |
-| Wiki audit/conflict | Find incompatible or contradictory knowledge and flag or propose harmonization | Queued or scheduled wiki audit | Compare meaning and explain conflicts |
-| Drift | Check whether summaries and indexes still represent their source notes and graph | Async scheduled or change-triggered job | Compare semantics and revise agent-written summaries |
-| Version worker | Coordinate queue, version records, repository operations, retries and progression | GitHub workflow or async worker loop | Interpret only bounded ambiguous cases |
+The worker owns the queue, the version record, repository operations, retries and progression, on
+GitHub and on the wiki, and git merge conflicts: two versions of the same file. A model in it only
+interprets bounded, ambiguous cases.
 
-The diagram's “Conflict” label describes the rationale for audit. Git merge conflicts, semantic
-contradictions in wiki content, stale summaries, and code hygiene failures are distinct conditions.
-The worker should report them separately and apply only the resolution rules for that condition.
-Human-authored raw wiki notes remain protected by the existing LabBrain rule that agents do not
-rewrite their text.
+The wiki's other jobs, such as audit (contradictory knowledge) and drift (summaries that no longer
+match their sources), are defined by their owners. The worker runs them on the resulting version,
+reports what they find, and holds the version back when one fails. Merge conflicts, contradictory
+knowledge, stale summaries and code-hygiene failures are distinct conditions, reported separately.
+Agents never rewrite the text of a human-authored note.
 
 ## Contributor and wiki editing workflows
 

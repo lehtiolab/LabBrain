@@ -100,7 +100,7 @@ to date:
 | the map and the log | **model** | adds `Fresh.md` to the map, and a log entry |
 | `labbrain index` | code | regenerates the listings |
 | `labbrain check` | code | must end with `OK` |
-| `labbrain commit --by <model> -m "index: …"` | code | commits the job's work in each repo; a person pushes it |
+| `labbrain commit --by <model> -m "index: …"` | code | commits the job's work in each repo; never pushes |
 
 Only two of the nine steps call a model.
 

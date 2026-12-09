@@ -39,7 +39,7 @@ COMMANDS = {
     "drift-stamp": "After a drift check of FILE: set its drift_verification entry in each SUMMARY, "
     "by default every summary that `hot` shows as due for FILE.",
     "commit": "At the end of a job: once check passes, stage and commit every change in each git "
-    "repo of the vault, with ACTOR as the author. Never pushes: a person does that.",
+    "repo of the vault, with ACTOR as the author. Never pushes.",
 }
 
 

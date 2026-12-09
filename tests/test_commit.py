@@ -75,7 +75,7 @@ def test_needs_an_actor_and_a_message(tmp_path, git_env):
 
 
 def test_nothing_pushes():
-    """Agents commit and a person pushes (AGENT.md)."""
+    """No job or skill pushes (AGENT.md)."""
     src = Path(__file__).parent.parent / "src"
     pushes = [p for p in src.rglob("*.py") if re.search(r"""["']push["']""", p.read_text())]
     assert pushes == []

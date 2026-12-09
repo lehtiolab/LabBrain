@@ -119,7 +119,7 @@ skill checks summaries against the files that change most.
 ## Several repos
 A wiki can span several git repos. Each one is a bundle, with its own `index.md` and `log.md`.
 Links can cross between them, and each change is committed in the repo that owns the file.
-Agents commit, with `labbrain commit`; they never push. A person pushes.
+Agents commit, with `labbrain commit`; no job or skill pushes.
 
 ## Commands
 | command | what it does | writes |
