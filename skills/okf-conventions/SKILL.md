@@ -5,10 +5,17 @@ description: The rules an OKF lab wiki follows and that labbrain checks. Covers 
 
 # OKF conventions in a lab wiki
 
-The wiki is an [Open Knowledge Format v0.2](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md)
+The wiki is an [Open Knowledge Format v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md)
 bundle: a directory of markdown files, each with YAML frontmatter that carries a `type`. labbrain
 adds git blob hashes to OKF's provenance, so code can check whether a summary is stale without
 rereading the notes.
+
+**The wiki is stricter than OKF.** Where OKF allows more, the rule below stands, and
+`labbrain check` reports what breaks it: every `.md` file has a `type`, and `index.md` carries no
+key of its own.
+
+**Frontmatter is one YAML mapping:** `key: value` lines, no key given twice. Quote a value that
+would read as a number, a date or true/false, such as `okf_version: "0.3"`.
 
 ## Two kinds of file
 - **Raw notes are written by people, and their text stays as written.** Never rewrite, tidy,
@@ -95,9 +102,12 @@ sources:                         # every file it was built from, with its git bl
     - a folder's **related** block, between `<!-- related:start -->` and `<!-- related:end -->`: the
       links its notes ask for, one per line, as
       `* [Note § Heading](Note.md#Heading) → [Target](path) - what the note says`.
-- **Frontmatter in `index.md`:** only a bundle root's `index.md` has any, and it holds only
-  `okf_version: "0.2"`.
+- **Frontmatter in `index.md`:** only a bundle root's `index.md` has any. It holds
+  `okf_version: "0.3"`, which `labbrain index` writes, and may hold the bundle's `title`, a
+  one-sentence `description` of what it covers and when to use it, and its `license`: a person's
+  choice, which `labbrain index` keeps. No other key.
 - **`log.md`** at each bundle root records changes, newest first, under `## YYYY-MM-DD` headings.
+  It has no frontmatter.
 
 ## Drift verification
 A summary can be current by hash and still say something its notes no longer say. The `drift`

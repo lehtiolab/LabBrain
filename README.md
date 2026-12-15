@@ -1,8 +1,8 @@
 # LabBrain
 
 Tools and skills for agents that read and maintain a lab wiki written in the
-[Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md)
-(OKF v0.2). *Work in progress; nothing is deployed yet.*
+[Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md)
+(OKF v0.3). *Work in progress; nothing is deployed yet.*
 
 The split is simple:
 - **code does what can be worked out** from file names, paths, dates and git hashes: headers,
@@ -96,7 +96,7 @@ docs/                   how-to guides, usage and configuration
 env/                    .env.example; your own .env, which git ignores
 logs/decisions/         when and why each agent decision was taken: one file each
 logs/audit_log.md       the same, from before logs/decisions/; frozen
-tests/                  pytest; reference/ holds okf_vault.sh, which the parity tests compare against
+tests/                  pytest, on a dummy wiki in fixtures/vault/
 ```
 
 ## Contributing

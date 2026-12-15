@@ -2,8 +2,8 @@
 
 ## The wiki
 A lab wiki, here, is a folder of markdown notes kept in git and written in the
-[Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md)
-(OKF v0.2). Each file starts with a short YAML header, its *frontmatter*, whose `type` says what
+[Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md)
+(OKF v0.3). Each file starts with a short YAML header, its *frontmatter*, whose `type` says what
 the file is.
 
 There are two kinds of file:

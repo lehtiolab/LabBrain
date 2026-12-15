@@ -21,6 +21,7 @@ CANON = [
     "resource",
     "tags",
     "status",
+    "superseded_by",
     "stale_after",
     "generated",
     "verified",

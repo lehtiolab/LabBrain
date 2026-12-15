@@ -1,6 +1,6 @@
-"""labbrain: keep an OKF v0.2 wiki conformant and current.
+"""labbrain: keep an OKF v0.3 wiki conformant and current.
 
-Spec: https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md
+Spec: https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md
 """
 
 import argparse

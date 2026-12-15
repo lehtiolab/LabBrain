@@ -30,9 +30,13 @@ def fm_blocks(fm):
 
 
 def unquote_yaml(v):
+    """A YAML scalar's value; one whose quotes don't close stays as written, for check to report."""
     v = v.strip()
     if v.startswith('"'):
-        return json.loads(v)
+        try:
+            return json.loads(v)
+        except ValueError:
+            return v
     if v.startswith("'"):
         return v[1:-1].replace("''", "'")
     return v
@@ -43,17 +47,23 @@ def fm_get(fm, key):
     return unquote_yaml(m.group(1)) if m and m.group(1) else None
 
 
+FLOW_SCALAR = re.compile(r'\s*("(?:[^"\\]|\\.)*"|\'(?:[^\']|\'\')*\'|[^,]*)\s*(?:,|$)')
+
+
 def fm_list(fm, key):
-    """A top-level list of scalars (block or flow style)."""
+    """A top-level list of scalars (block or flow style, over one line or more). One scalar is a
+    list of one, never split at commas; null and empty values count as none (OKF 0.3 §11.2)."""
     for k, lines in fm_blocks(fm or ""):
         if k != key:
             continue
-        head = lines[0].split(":", 1)[1].strip()
+        head = " ".join([lines[0].split(":", 1)[1]] + lines[1:]).strip()
         if head.startswith("["):
-            return [unquote_yaml(x) for x in head.strip("[]").split(",") if x.strip()]
-        return [
-            unquote_yaml(line.strip()[2:]) for line in lines[1:] if line.strip().startswith("- ")
-        ]
+            items = [m.group(1) for m in FLOW_SCALAR.finditer(head[1:].removesuffix("]"))]
+        elif head.lower() in ("null", "~") or head.startswith("- "):
+            items = [x.strip()[2:] for x in lines[1:] if x.strip().startswith("- ")]
+        else:
+            items = [head]
+        return [v for v in map(unquote_yaml, items) if v]
     return []
 
 

@@ -47,8 +47,10 @@ and prints their results. Nothing else prints.
   `add_frontmatter` adds its header. Any other metadata goes into a note's header only when the
   header says `annotate: true`, with an entry in `annotated`, and never replaces `generated`. Other
   output goes to summaries, `index.md` blocks or logs.
-- **Frontmatter goes through `frontmatter.py`.** There is no YAML library on purpose: one would
-  reorder keys and change quoting.
+- **Frontmatter goes through `frontmatter.py`.** PyYAML never writes frontmatter, on purpose: it
+  would reorder keys and change quoting. It reads and writes whole YAML data files, and reads
+  frontmatter only in `check`, to test that it is one YAML mapping. It reads with `yaml.safe_load`,
+  or a `SafeLoader` subclass, because a file's content is untrusted.
 - **Git goes through `git.py`.**
 - **An error is an exception that takes data.** Arguments in, attributes stored, and the message
   formatted in `__init__`:
@@ -62,7 +64,7 @@ and prints their results. Nothing else prints.
   ```
 - **A one-line docstring,** and comments only where the code isn't obvious.
 - **No new dependency without a reason,** given in the pull request, or by an agent through
-  `dev-skills/logging`. The runtime today is the standard library plus `python-dotenv`.
+  `dev-skills/logging`. The runtime today is the standard library, `python-dotenv` and PyYAML.
 
 ## An example
 Say `check` should flag a folder summary that has no `description`, since `index.md` shows the
@@ -84,8 +86,8 @@ Then the code, in the loop over summaries in `check.py`:
         if not fm_get(split_fm(read(vault, s))[0], "description"):
             problems.append((s, "no description"))
 ```
-Then run the whole suite. The parity tests compare `check` with the original script on the dummy
-wiki. Its summaries all have a description, so they still pass. If they didn't, see
+Then run the whole suite. `tests/test_commands.py` runs `check` on the dummy wiki, whose summaries
+all have a description, so it still passes. If it didn't, see
 [Changing behaviour on purpose](#changing-behaviour-on-purpose).
 
 ## Making it a command
@@ -110,14 +112,13 @@ and each of its options.
 - **A test never writes into the repo, never calls a live model, and never reads your `env/.env`.**
 - **Dummy data only:** the garden and the kitchen. No real notes, names or lab data, ever.
 - **A case the dummy wiki doesn't cover** goes into `tests/fixtures/vault/`, and is named in
-  `test_reference_sees_the_fixture`, so the test fails loudly if the fixture ever stops reaching it.
+  `test_check_sees_every_case_in_the_fixture`, so the test fails loudly if the fixture ever stops
+  reaching it.
 
 ## Changing behaviour on purpose
-`tests/reference/okf_vault.sh` is the original script. `tests/test_parity.py` runs it next to the
-package on copies of the same wiki, and expects the same output and the same files. If your change
-alters what a command prints or writes on the dummy wiki:
-- change `test_parity.py` in the same commit;
-- add the difference to AGENT.md's list of known differences;
+`tests/test_commands.py` runs each command on a copy of the dummy wiki, and checks its exit status,
+what it prints and which files it changes. If your change alters any of these:
+- change that test in the same commit;
 - say why in the pull request, or, as an agent, through `dev-skills/logging`.
 
 ## Before you push
