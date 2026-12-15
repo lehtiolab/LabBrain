@@ -29,6 +29,19 @@ def test_scalars_and_lists():
     assert fm_list(fm, "children") == ["a.md", "b.md"]
 
 
+def test_one_scalar_is_a_list_of_one():
+    """OKF 0.3 §11.2: a scalar is one item, never split at commas; null is no list."""
+    fm = "one: lab, notes\nnone: ~\nflow: [a, \"b, c\", 'd']\nempty: []"
+    assert fm_list(fm, "one") == ["lab, notes"]
+    assert fm_list(fm, "none") == []
+    assert fm_list(fm, "flow") == ["a", "b, c", "d"]
+    assert fm_list(fm, "empty") == []
+
+
+def test_an_unclosed_quote_is_kept_as_written():
+    assert fm_get('type: "Note', "type") == '"Note'
+
+
 def test_sources_flow_and_block():
     fm = (
         "sources:\n"

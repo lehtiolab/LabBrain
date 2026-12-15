@@ -39,7 +39,7 @@ jobs will run unattended at night.
 
 | part | role | state |
 |---|---|---|
-| `labbrain.okf` | OKF mechanics: frontmatter, git hashes, summaries, links, `index.md`, drift, check | works; moved from `okf_vault.sh` unchanged, held by parity tests |
+| `labbrain.okf` | OKF v0.3 mechanics: frontmatter, git hashes, summaries, links, `index.md`, drift, check | works; moved from `okf_vault.sh`, held by parity tests with the known differences below |
 | `labbrain.cli` | `labbrain <command>`, 8 commands; reads the settings | works |
 | `env/` | `.env.example`; a person's `.env` (`LABBRAIN_CONTRIBUTOR`, `LABBRAIN_VAULT`, `LABBRAIN_ANNOTATE`) | works |
 | `docs/` | how-to guides, usage, configuration; no per-function reference yet | first versions |
@@ -68,12 +68,19 @@ skills and patterns come back here by pull request; raw traces never do.
 - **Agent metadata on a note needs its author's consent:** `annotate: true` in the note's header,
   written by `frontmatter` from the author's own `LABBRAIN_ANNOTATE`. What an agent adds is recorded
   in `annotated`. Never decided by whoever runs the job.
+- **LabBrain is stricter than OKF.** Where OKF allows more, LabBrain's rule stands and `check`
+  reports what breaks it: every `.md` file has a `type`, `index.md` carries only OKF's bundle keys.
+  Where OKF requires something, LabBrain does it too. OKF 0.3's rules for links and paths are not
+  in yet.
 - **Provenance is git blob hashes** (`git hash-object`), so `git cat-file -p` recovers the exact
   version a summary was built from.
 - **The frontmatter parser is hand-written,** so key order, flow mappings and quoting survive a
-  rewrite. No YAML library.
-- **The runtime is the standard library plus `python-dotenv`,** which reads `env/.env`. `git` is
-  the one system dependency.
+  rewrite. PyYAML never writes frontmatter: it reads and writes whole data files, and reads
+  frontmatter only in `check`, to test that it is one YAML mapping.
+- **PyYAML reads with `safe_load`, or `load` with a `SafeLoader` subclass, never another loader:**
+  a file's content is untrusted input.
+- **The runtime is the standard library plus `python-dotenv`,** which reads `env/.env`, **and
+  PyYAML.** `git` is the one system dependency.
 - **`labbrain.okf` returns data and `cli.py` prints it.** No `print` below the CLI.
 - **No state outlives a call.** A cache is made by the function that needs it and passed down
   (`history(vault, rel, cache)`). The night run is one process running many jobs, and a module-level
@@ -85,6 +92,12 @@ skills and patterns come back here by pull request; raw traces never do.
   - `tests/test_parity.py` runs it next to the package. Changing behaviour on purpose means changing
     that test in the same commit and adding an audit-log entry.
   - The known differences:
+    - it targets OKF 0.3: the tests run the reference with its `OKF_VERSION` set to `0.3`, and
+      nothing else changed;
+    - `index` keeps a bundle root's `index.md` frontmatter, and `check` accepts `title`,
+      `description` and `license` there;
+    - `check` also reports frontmatter that isn't one YAML mapping or gives a key twice, and
+      frontmatter in `log.md`;
     - the vault is `--vault`, else the outermost folder from the working directory up whose
       `index.md` declares `okf_version`, else `LABBRAIN_VAULT`. A vault that isn't a folder is refused;
     - `frontmatter` needs `--by` or `LABBRAIN_CONTRIBUTOR`, and adds `annotate: true` to the

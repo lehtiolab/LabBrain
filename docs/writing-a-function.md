@@ -47,8 +47,10 @@ and prints their results. Nothing else prints.
   `add_frontmatter` adds its header. Any other metadata goes into a note's header only when the
   header says `annotate: true`, with an entry in `annotated`, and never replaces `generated`. Other
   output goes to summaries, `index.md` blocks or logs.
-- **Frontmatter goes through `frontmatter.py`.** There is no YAML library on purpose: one would
-  reorder keys and change quoting.
+- **Frontmatter goes through `frontmatter.py`.** PyYAML never writes frontmatter, on purpose: it
+  would reorder keys and change quoting. It reads and writes whole YAML data files, and reads
+  frontmatter only in `check`, to test that it is one YAML mapping. It reads with `yaml.safe_load`,
+  or a `SafeLoader` subclass, because a file's content is untrusted.
 - **Git goes through `git.py`.**
 - **An error is an exception that takes data.** Arguments in, attributes stored, and the message
   formatted in `__init__`:
@@ -62,7 +64,7 @@ and prints their results. Nothing else prints.
   ```
 - **A one-line docstring,** and comments only where the code isn't obvious.
 - **No new dependency without a reason,** given in the pull request, or by an agent through
-  `dev-skills/logging`. The runtime today is the standard library plus `python-dotenv`.
+  `dev-skills/logging`. The runtime today is the standard library, `python-dotenv` and PyYAML.
 
 ## An example
 Say `check` should flag a folder summary that has no `description`, since `index.md` shows the

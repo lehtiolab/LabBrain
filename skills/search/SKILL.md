@@ -5,7 +5,7 @@ description: Find things in an OKF lab wiki and answer questions from it, withou
 
 # Search an OKF wiki
 
-The wiki is a folder of markdown notes in the Open Knowledge Format (OKF v0.2), kept in git. People
+The wiki is a folder of markdown notes in the Open Knowledge Format (OKF v0.3), kept in git. People
 write the raw notes; agents and code write the folder summaries and the `index.md` listings that
 make the notes findable. The `okf-conventions` skill has the rules behind them.
 

@@ -26,9 +26,11 @@ labbrain works on one wiki per run, which the options call the *vault*. A wiki's
 whose `index.md` begins with:
 ```yaml
 ---
-okf_version: "0.2"
+okf_version: "0.3"
 ---
 ```
+It may also carry the bundle's `title`, a one-sentence `description` of what it holds, and its
+`license`, and nothing else.
 labbrain takes the first of these that applies:
 1. **`--vault DIR`,** if you give it.
 2. **The wiki you're in:** the outermost folder, from the working directory upwards, whose
@@ -93,14 +95,18 @@ The examples below are real output from the dummy wiki in `tests/fixtures/vault/
 labbrain check [--vault DIR]
 ```
 Runs every test below and lists each problem as `<file>: <problem>`. It writes nothing, not even the
-`index.md` files it finds out of date. It ends with `OK: vault is OKF 0.2 conformant and current.`
+`index.md` files it finds out of date. It ends with `OK: vault is OKF 0.3 conformant and current.`
 and exits with 0, or with `N problem(s).` and exits with 1.
 
 | problem | means | fix |
 |---|---|---|
+| `frontmatter isn't valid YAML: … (line N)` | a header that YAML can't read, or that gives a key twice | fix the header |
+| `frontmatter isn't a YAML mapping` | a header that is a list or a single value, not `key: value` lines | fix the header |
 | `no frontmatter (run: frontmatter)` | a note has no header | `labbrain frontmatter` |
 | `frontmatter has no type (run: frontmatter)` | a header without a `type` | `labbrain frontmatter` |
-| `index.md may only carry okf_version, and only at a bundle root` | an `index.md` has other frontmatter, or has any below a bundle root | remove it |
+| `index.md may carry frontmatter only at a bundle root` | an `index.md` below a bundle root has a header | remove it |
+| `index.md may only carry okf_version, title, description and license: …` | a bundle root's `index.md` has other keys | remove them |
+| `log.md may not carry frontmatter` | a `log.md` has a header | remove it |
 | `log.md date headings must be YYYY-MM-DD: …` | a `## ` heading in `log.md` that isn't a date | rewrite it, as `## 2026-01-05` |
 | `stale: changed …`, `stale: new …`, `stale: removed …`, `stale: children …` | see [`stale`](#labbrain-stale) | rebuild and stamp the summary (the `index` skill) |
 | `drift_verification names a missing file: … (run: links)` | a summary's drift record names a file that was moved or deleted | `labbrain links`, which drops the record |
@@ -110,6 +116,10 @@ and exits with 0, or with `N problem(s).` and exits with 1.
 
 Broken links are only reported in agent-written files (summaries, agent guides, session summaries,
 paper concepts and `index.md`). A raw note may link to a note that hasn't been written yet.
+
+**labbrain is stricter than OKF.** OKF 0.3 lets a `.md` file without a `type` sit in a bundle as a
+plain file, and lets a bundle root's `index.md` carry keys of its own. In a labbrain wiki every `.md`
+file has a `type`, and `index.md` carries only OKF's bundle keys, so `check` reports both.
 
 ```
 $ labbrain check
@@ -221,7 +231,8 @@ Each `index.md` lists, in this order:
   subfolders without notes. Images are left out.
 
 At a bundle root (the wiki's root, or the root of a git repo inside it), the file starts with the
-`okf_version` frontmatter.
+`okf_version` frontmatter. Whatever else that frontmatter holds, such as the bundle's `title`,
+`description` and `license`, is kept as it is, and an older `okf_version` is set to the current one.
 
 Two blocks are kept as they are, after the listing: the **map**
 (`<!-- map:start -->` … `<!-- map:end -->`) and a folder's **related** block

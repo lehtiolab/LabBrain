@@ -5,11 +5,11 @@ import re
 from urllib.parse import unquote
 
 from .files import RESERVED, has_notes, is_repo_root, join, listdir, read, walk, write
-from .frontmatter import fm_get, split_fm
+from .frontmatter import fm_blocks, fm_get, split_fm
 from .links import href
 from .summaries import parent_summary, summaries, summary_in
 
-OKF_VERSION = "0.2"
+OKF_VERSION = "0.3"
 
 
 # Agent-maintained blocks of an index.md, which `index` keeps as they are: the vault map (root only)
@@ -61,12 +61,20 @@ def entry(title, url, desc=None):
     return "* [%s](%s)%s" % (title, url, " - " + desc if desc else "")
 
 
-def render_index(vault, d, descs, keep=None):
-    """The index.md of folder d; keep is its agent-maintained blocks, appended as they are."""
+def bundle_header(fm):
+    """A bundle root's index.md frontmatter: okf_version, then the rest of fm (its frontmatter
+    now) as it is, since a regenerated index.md keeps it (OKF 0.3 §8.1)."""
+    rest = [line for k, lines in fm_blocks(fm or "") if k != "okf_version" for line in lines]
+    return ["---", 'okf_version: "%s"' % OKF_VERSION, *rest, "---", ""]
+
+
+def render_index(vault, d, descs, keep=None, fm=None):
+    """The index.md of folder d; keep is its agent-maintained blocks, appended as they are, and fm
+    its frontmatter now, kept at a bundle root."""
     dirs, files = listdir(vault, d)
     out = []
     if is_repo_root(vault, d):
-        out += ["---", 'okf_version: "%s"' % OKF_VERSION, "---", ""]
+        out += bundle_header(fm)
 
     s = summary_in(vault, d)
     cover = s or parent_summary(vault, d)
@@ -131,7 +139,7 @@ def build_indexes(vault, dry=False):
         rel = join(d, "index.md")
         old = read(vault, rel) if os.path.exists(os.path.join(vault, rel)) else None
         keep = "\n\n".join(m.group(0) for m in KEEP_RE.finditer(old or ""))
-        new = render_index(vault, d, descs, keep or None)
+        new = render_index(vault, d, descs, keep or None, split_fm(old or "")[0])
         if new != old:
             changed.append(rel)
             if not dry:

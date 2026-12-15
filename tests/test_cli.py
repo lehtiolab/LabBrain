@@ -6,7 +6,7 @@ from test_parity import snapshot
 
 from labbrain.cli import COMMANDS, SETTINGS, BadSetting, find_vault, main, settings
 
-BUNDLE = '---\nokf_version: "0.2"\n---\n'
+BUNDLE = '---\nokf_version: "0.3"\n---\n'
 
 
 def test_the_outermost_bundle_root_wins(tmp_path):

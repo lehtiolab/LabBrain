@@ -12,6 +12,9 @@ import pytest
 HERE = Path(__file__).parent
 FIXTURE = HERE / "fixtures" / "vault"
 REFERENCE = HERE / "reference" / "okf_vault.sh"
+# A deliberate difference (AGENT.md): labbrain writes OKF 0.3 where okf_vault.sh writes 0.2. The
+# tests run a copy of the reference with this one line changed, and nothing else.
+VERSION_LINE = ("OKF_VERSION = '0.2'", "OKF_VERSION = '0.3'")
 NOW = int(time.time())
 DAY = 86400
 
@@ -43,10 +46,20 @@ def git(repo, *args, at=None):
     subprocess.run(["git", *args], cwd=repo, env=env, check=True, capture_output=True)
 
 
-def reference(vault, *args):
-    """Run the unchanged okf_vault.sh on vault."""
+@pytest.fixture(scope="session")
+def reference_script(tmp_path_factory):
+    """okf_vault.sh with its OKF version set to labbrain's, and otherwise unchanged."""
+    text = REFERENCE.read_text(encoding="utf-8")
+    assert text.count(VERSION_LINE[0]) == 1, "okf_vault.sh changed: update VERSION_LINE"
+    path = tmp_path_factory.mktemp("reference") / REFERENCE.name
+    path.write_text(text.replace(*VERSION_LINE), encoding="utf-8")
+    return path
+
+
+def reference(script, vault, *args):
+    """Run the reference script on vault."""
     return subprocess.run(
-        ["sh", str(REFERENCE), *args, "--vault", str(vault)],
+        ["sh", str(script), *args, "--vault", str(vault)],
         cwd=vault,
         env=ENV,
         check=True,
@@ -61,7 +74,7 @@ def append(path, text):
 
 
 @pytest.fixture(scope="session")
-def vault_template(tmp_path_factory):
+def vault_template(tmp_path_factory, reference_script):
     """A vault mid-life: summaries stamped 19 days ago, one note edited since (committed twice,
     then uncommitted), one new untracked note, and a sub-repo (Shelf/) with its own history."""
     vault = tmp_path_factory.mktemp("template") / "vault"
@@ -74,6 +87,7 @@ def vault_template(tmp_path_factory):
         git(repo, "add", "-A")
         git(repo, "commit", "-q", "-m", "notes", at=NOW - 20 * DAY)
     reference(
+        reference_script,
         vault,
         "stamp",
         "--by",
@@ -82,7 +96,7 @@ def vault_template(tmp_path_factory):
         "Garden/Soil/Soil_summary.md",
         "Shelf/Shelf_summary.md",
     )
-    reference(vault, "index")
+    reference(reference_script, vault, "index")
     for repo in (vault, shelf):
         git(repo, "add", "-A")
         git(repo, "commit", "-q", "-m", "summaries", at=NOW - 19 * DAY)
