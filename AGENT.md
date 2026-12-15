@@ -32,6 +32,10 @@
 skills cover the parts that need a model. A person brings their own LLM and loads a skill. The same
 jobs will run unattended at night.
 
+**LabBrain and the lab wiki are separate repos; say which one you mean.** LabBrain is this code, on
+GitHub, changed through branches and PRs. The lab wiki is a git repo (or several) on the lab's side,
+with no remote, never pushed. `labbrain` commands touch only the wiki.
+
 | part | role | state |
 |---|---|---|
 | `labbrain.okf` | OKF mechanics: frontmatter, git hashes, summaries, links, `index.md`, drift, check | works; moved from `okf_vault.sh` unchanged, held by parity tests |
@@ -63,8 +67,8 @@ skills and patterns come back here by pull request; raw traces never do.
 - **Agent metadata on a note needs its author's consent:** `annotate: true` in the note's header,
   written by `frontmatter` from the author's own `LABBRAIN_ANNOTATE`. What an agent adds is recorded
   in `annotated`. Never decided by whoever runs the job.
-- **Each job commits its own work with `labbrain commit`,** so a run can be reverted on its own. No
-  job or skill pushes; publishing belongs to the planned version-control worker.
+- **Each job commits its own work in the wiki with `labbrain commit`,** so a run can be reverted on
+  its own. Nothing pushes the wiki: it has no remote.
 - **Provenance is git blob hashes** (`git hash-object`), so `git cat-file -p` recovers the exact
   version a summary was built from.
 - **The frontmatter parser is hand-written,** so key order, flow mappings and quoting survive a

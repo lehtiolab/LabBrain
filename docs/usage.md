@@ -423,8 +423,7 @@ exits with 1. Otherwise, in each git repo of the wiki, it stages every change (`
   too, unless git's environment sets one.
 - **A repo inside another is left out of the outer one,** so the outer repo never records it as an
   embedded repo. Still list it in the outer repo's `.gitignore`, or `git status` shows it as untracked.
-- **It never pushes.** Publishing belongs to the planned
-  [version-control worker](version-control-agent.md); until it exists, a person pushes.
+- **It never pushes.** The wiki has no remote; its commits stay in its own history.
 - `--by` and `-m` (`--message`) are required; without them it prints the usage and exits with 2.
 
 It prints `committed <short hash> in <repo>` for each repo it committed in (`.` is the wiki's root),
