@@ -1,4 +1,5 @@
-"""Links: wikilinks to relative links, broken links, hashes carried past link-only edits."""
+"""Links: where a link leads (OKF 0.3 §6), wikilinks and root-relative links to relative links,
+broken links, hashes and paths carried past link-only edits."""
 
 import os
 import re
@@ -9,13 +10,18 @@ from .frontmatter import (
     DRIFT_KEY,
     content_hash,
     drift_lines,
+    encoded,
     fm_drift,
+    fm_get,
+    fm_list,
+    fm_paths,
     fm_sources,
     split_fm,
+    to_url,
     with_fm,
 )
-from .git import git_hashes
-from .summaries import assemble, source_lines, summaries
+from .git import git_hashes, owning_repo
+from .summaries import assemble, children_lines, parent_lines, source_lines, summaries
 
 CODE_RE = re.compile(r"(```.*?```|`[^`\n]*`)", re.S)
 
@@ -24,6 +30,26 @@ WIKI_RE = re.compile(r"(!?)\[\[([^\]\n]+?)\]\]")
 
 
 MDLINK_RE = re.compile(r"(!?)\[((?:[^\]\n]|\\\])*)\]\(([^)\s]+)\)")
+
+
+SCHEME = re.compile(r"[a-z][a-z0-9+.-]*:", re.I)
+
+
+def in_wiki(vault, rel, path):
+    """The wiki path that path, decoded and without its #fragment, leads to from file rel, the way
+    OKF 0.3 reads it (§6): from the root of rel's repo if it starts with /, else from rel's folder.
+    None if it leaves the wiki: such a file is never read."""
+    base = owning_repo(vault, rel) if path.startswith("/") else os.path.dirname(rel)
+    p = os.path.normpath(os.path.join(base or os.curdir, path.lstrip("/")))
+    return None if p == os.pardir or p.startswith(os.pardir + os.sep) else p
+
+
+def link_target(vault, rel, url):
+    """The wiki path a markdown link in file rel leads to; None for a URL, an anchor in the same
+    file, or a path out of the wiki."""
+    if SCHEME.match(url) or url.startswith("#"):
+        return None
+    return in_wiki(vault, rel, unquote(url.partition("#")[0]))
 
 
 def outside_code(text, fn):
@@ -57,12 +83,14 @@ def resolve(idx, name, from_dir):
 
 
 def href(target, from_dir, heading=None):
-    url = quote(os.path.relpath(target, from_dir or "."), safe="/")
+    url = to_url(os.path.relpath(target, from_dir or "."))
     return url + ("#" + quote(heading, safe=":,'") if heading else "")
 
 
 def convert_links(vault, rel, text, idx=None):
-    """Wikilinks and unresolvable relative links -> relative markdown links.
+    """Wikilinks, root-relative links and unresolvable relative links -> relative markdown links.
+    A root-relative link to a file that isn't written yet keeps its target, written relative; a
+    link out of the wiki is left alone.
 
     Returns (new_text, unresolved_names).
     """
@@ -88,15 +116,20 @@ def convert_links(vault, rel, text, idx=None):
 
     def md(m):
         bang, label, url = m.groups()
-        if re.match(r"[a-z][a-z0-9+.-]*:", url, re.I) or url.startswith("#"):
+        target = link_target(vault, rel, url)
+        if target is None:
             return m.group(0)
         path, _, anchor = url.partition("#")
-        if os.path.exists(os.path.join(vault, here, unquote(path))):
+        rooted = path.startswith("/")
+        exists = os.path.exists(os.path.join(vault, target))
+        if exists and not rooted:
             return m.group(0)
-        found = resolve(idx, unquote(path).lstrip("/"), here)
+        found = target if exists else resolve(idx, unquote(path).lstrip("/"), here)
         if not found:
             missing.append(unquote(path))
-            return m.group(0)
+            if not rooted:
+                return m.group(0)
+            found = target  # not written yet: the same target, written relative
         return "%s[%s](%s)" % (bang, label, href(found, here) + ("#" + anchor if anchor else ""))
 
     return outside_code(text, lambda s: MDLINK_RE.sub(md, WIKI_RE.sub(wiki, s))), missing
@@ -108,6 +141,7 @@ def carry_hashes(vault, before, before_content=None):
     Only where the record matched the file before the edit, so real staleness survives.
     before_content (summary -> content_hash before the edit) does the same for the summary_hash
     of its drift_verification entries, so a link fixed in the summary itself isn't an edit.
+    A summary whose paths aren't percent-encoded, as written before OKF 0.3, has them rewritten.
     Returns the summaries that changed.
     """
     after = git_hashes(vault, text_files(vault))
@@ -133,13 +167,18 @@ def carry_hashes(vault, before, before_content=None):
                 e2["summary_hash"] = new_c
             drift.append(e2)
         managed = {}
-        if pairs != fm_sources(fm):
+        recode = not all(encoded(v) for _, v in fm_paths(fm))
+        if pairs != fm_sources(fm) or (recode and pairs):
             managed["sources"] = source_lines(pairs)
-        if drift != fm_drift(
-            fm
+        if drift != fm_drift(fm) or (
+            recode and drift
         ):  # a drift check of the old version still holds after a link-only edit
             # no lines once the last record is dropped: assemble() then removes the key
             managed[DRIFT_KEY] = drift_lines(drift) if drift else []
+        if recode and fm_get(fm, "parent"):
+            managed["parent"] = parent_lines(unquote(fm_get(fm, "parent")))
+        if recode and fm_list(fm, "children"):
+            managed["children"] = children_lines([unquote(c) for c in fm_list(fm, "children")])
         if managed:
             write(vault, s, with_fm(assemble(fm, managed, body), body))
             updated.append(s)
@@ -147,19 +186,24 @@ def carry_hashes(vault, before, before_content=None):
 
 
 def link_problems(vault, rel, broken=True):
-    """Wikilinks, and (with broken=True) broken relative markdown links, in a file."""
+    """Wikilinks and root-relative links, and with broken=True links to a file that doesn't exist
+    or out of the wiki, in a file. OKF allows root-relative links; the wiki writes them relative."""
     text = read(vault, rel)
-    here = os.path.dirname(rel)
     found = []
 
     def scan(s):
         for m in WIKI_RE.finditer(s):
             found.append("wikilink " + m.group(0))
-        for m in MDLINK_RE.finditer(s if broken else ""):
+        for m in MDLINK_RE.finditer(s):
             url = m.group(3)
-            if re.match(r"[a-z][a-z0-9+.-]*:", url, re.I) or url.startswith("#"):
+            if url.startswith("/"):
+                found.append("root-relative link " + url)
+            if not broken or SCHEME.match(url) or url.startswith("#"):
                 continue
-            if not os.path.exists(os.path.join(vault, here, unquote(url.partition("#")[0]))):
+            target = link_target(vault, rel, url)
+            if target is None:
+                found.append("outside the wiki " + url)
+            elif not os.path.exists(os.path.join(vault, target)):
                 found.append("broken " + url)
         return s
 

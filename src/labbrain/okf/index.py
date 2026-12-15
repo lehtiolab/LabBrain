@@ -6,7 +6,7 @@ from urllib.parse import unquote
 
 from .files import RESERVED, has_notes, is_repo_root, join, listdir, read, walk, write
 from .frontmatter import fm_get, split_fm
-from .links import href
+from .links import href, in_wiki
 from .summaries import parent_summary, summaries, summary_in
 
 OKF_VERSION = "0.2"
@@ -33,7 +33,6 @@ def contents_descriptions(vault):
         m = re.search(r"^## Contents[ \t]*\n(.*?)(?=^#{1,2} |\Z)", body, re.M | re.S)
         if not m:
             continue
-        sdir = os.path.dirname(spath)
         for line in m.group(1).splitlines():
             lm = re.match(r"\s*[-*]\s+(.+?)\s+—\s+(.+?)\s*$", line)
             if not lm:
@@ -43,7 +42,9 @@ def contents_descriptions(vault):
                 continue  # not a plain list of files, e.g. "Child summaries: ..."
             desc = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", desc)
             for t in re.finditer(r"\]\(([^)#\s]+)[^)]*\)|`([^`]+)`", head):
-                p = os.path.normpath(join(sdir, unquote(t.group(1) or t.group(2))))
+                p = in_wiki(vault, spath, unquote(t.group(1) or t.group(2)))
+                if p is None:
+                    continue
                 if os.path.basename(p) == "index.md":  # a subfolder, linked through its index
                     p = os.path.dirname(p)
                 if os.path.exists(os.path.join(vault, p)):

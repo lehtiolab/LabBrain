@@ -39,9 +39,10 @@ COMMANDS = {
     "agent-maintained and kept as they are.",
     "frontmatter": "Give notes without an OKF type a minimal block (type: Note, generated.by: "
     "ACTOR, and annotate: true on your own notes if LABBRAIN_ANNOTATE=true).",
-    "links": "Rewrite [[wikilinks]] (and links Obsidian shortened to a bare file name) as relative "
-    "markdown links, in every note or just FILE...; then carry each summary's recorded hashes "
-    "forward, so a link-only edit doesn't read as stale or as a change since a drift check.",
+    "links": "Rewrite [[wikilinks]], links from the bundle root (/Folder/Note.md) and links "
+    "Obsidian shortened to a bare file name as relative markdown links, in every note or just "
+    "FILE...; then carry each summary's recorded hashes forward, so a link-only edit doesn't read "
+    "as stale or as a change since a drift check, and percent-encode the paths it records.",
     "hot": "Often-changed files that summaries are built from, the summary "
     "that hashes each and every agent-written file that links to it, and which are due a drift "
     "check.",

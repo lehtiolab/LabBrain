@@ -1,8 +1,6 @@
 """The folder summaries as one tree, with the links their text makes to other parts of the wiki."""
 
 import os
-import re
-from urllib.parse import unquote
 
 import yaml
 
@@ -10,7 +8,7 @@ from .canvas import save
 from .drift import covers
 from .files import MAPS, join, read
 from .frontmatter import fm_get, split_fm
-from .links import MDLINK_RE, outside_code
+from .links import MDLINK_RE, link_target, outside_code
 from .summaries import expected, summaries, summary_in
 
 HEADER = (
@@ -19,16 +17,14 @@ HEADER = (
 
 
 def link_targets(vault, rel):
-    """The wiki files a file's text links to, in order, each once. Broken links are left out."""
-    here, found = os.path.dirname(rel), []
+    """The wiki files a file's text links to, in order, each once. Broken links, and links out of
+    the wiki, are left out."""
+    found = []
 
     def scan(s):
         for m in MDLINK_RE.finditer(s):
-            url = m.group(3)
-            if re.match(r"[a-z][a-z0-9+.-]*:", url, re.I) or url.startswith("#"):
-                continue
-            p = os.path.normpath(join(here, unquote(url.partition("#")[0])))
-            if os.path.isfile(os.path.join(vault, p)):
+            p = link_target(vault, rel, m.group(3))
+            if p and os.path.isfile(os.path.join(vault, p)):
                 found.append(p)
         return s
 

@@ -62,7 +62,7 @@ the wiki, run `pixi run --manifest-path <LabBrain>/pixi.toml labbrain <command>`
 | `labbrain stamp --by ACTOR SUMMARY...` | after rebuilding a summary: its sources, git hashes, parent, children and time |
 | `labbrain index` | regenerates every `index.md` listing |
 | `labbrain frontmatter [--by ACTOR]` | gives new notes their minimal OKF header; the author defaults to `LABBRAIN_CONTRIBUTOR` |
-| `labbrain links [FILE...]` | turns `[[wikilinks]]` into relative markdown links |
+| `labbrain links [FILE...]` | turns `[[wikilinks]]` and links from the bundle root into relative markdown links |
 | `labbrain hot` | often-changed files, the files that cite them, and which are due a drift check |
 | `labbrain drift-stamp --by ACTOR FILE [SUMMARY...]` | records a drift check |
 | `labbrain canvas FILE...` | draws a JSON or YAML file as a tree of boxes, as an Obsidian canvas or a web page, in `_maps/` |

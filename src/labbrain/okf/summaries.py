@@ -2,9 +2,19 @@
 
 import os
 from datetime import datetime, timezone
+from urllib.parse import unquote
 
 from .files import RESERVED, TEXT_EXT, is_repo_root, join, listdir, read, walk, write
-from .frontmatter import fm_blocks, fm_list, fm_sources, h1, split_fm, with_fm, ys
+from .frontmatter import (
+    fm_blocks,
+    fm_list,
+    fm_sources,
+    h1,
+    split_fm,
+    to_url,
+    with_fm,
+    ys,
+)
 from .git import git_hashes
 
 HASH_METHOD = "git hash-object"
@@ -105,7 +115,7 @@ def staleness(vault, spath):
         elif hashes[join(sdir, s)] != recorded[s]:
             problems.append(("changed", s))
     problems += [("removed", s) for s in recorded if s not in srcs]
-    if sorted(fm_list(fm, "children")) != kids:
+    if sorted(unquote(c) for c in fm_list(fm, "children")) != kids:
         problems.append(("children", ", ".join(kids) or "none"))
     return problems
 
@@ -120,8 +130,8 @@ def stamp(vault, spath, by, at=None):
     parent = parent_summary(vault, sdir)
     managed = {
         "generated": ["generated: { by: %s, at: %s }" % (ys(by), at or now())],
-        "parent": ["parent: " + ys(os.path.relpath(parent, sdir or "."))] if parent else None,
-        "children": ["children:"] + ["  - " + ys(c) for c in kids] if kids else None,
+        "parent": parent_lines(os.path.relpath(parent, sdir or ".")) if parent else None,
+        "children": children_lines(kids) if kids else None,
         "hash_method": ["hash_method: " + HASH_METHOD],
         "sources": source_lines([(s, hashes[join(sdir, s)]) for s in srcs]),
     }
@@ -131,10 +141,18 @@ def stamp(vault, spath, by, at=None):
 def source_lines(pairs):
     """The `sources` block: one flow mapping per file, with its git blob hash."""
     return (
-        ["sources:"] + ["  - { resource: %s, hash: %s }" % (ys(r), h) for r, h in pairs]
+        ["sources:"] + ["  - { resource: %s, hash: %s }" % (ys(to_url(r)), h) for r, h in pairs]
         if pairs
         else ["sources: []"]
     )
+
+
+def parent_lines(path):
+    return ["parent: " + ys(to_url(path))]
+
+
+def children_lines(paths):
+    return ["children:"] + ["  - " + ys(to_url(c)) for c in paths]
 
 
 def assemble(fm, managed, body):

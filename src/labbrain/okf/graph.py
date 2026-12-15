@@ -16,7 +16,7 @@ from .canvas import save
 from .files import MAPS, RESERVED, join, md_files, read
 from .frontmatter import fm_get, fm_list, h1, split_fm
 from .git import git_hashes
-from .links import MDLINK_RE, WIKI_RE, name_index, outside_code, resolve
+from .links import MDLINK_RE, WIKI_RE, in_wiki, name_index, outside_code, resolve
 from .summaries import expected, now, summaries
 from .topics import as_topic, topic_names
 
@@ -59,14 +59,17 @@ def parse(text):
     return {k: v for k, v in fields.items() if v}, refs
 
 
-def target(vault, idx, kind, ref, here):
-    """The wiki file a link points to, the way Obsidian resolves it; None if there is none."""
+def target(vault, idx, kind, ref, rel):
+    """The wiki file a link in file rel points to: a path the way OKF 0.3 reads it, else a name the
+    way Obsidian resolves it; None if there is none, or if the path leaves the wiki."""
     if kind == "path":
-        p = os.path.normpath(join(here, ref))
+        p = in_wiki(vault, rel, ref)
+        if p is None:
+            return None
         if os.path.isfile(os.path.join(vault, p)):
             return p
         ref = ref.lstrip("/")
-    return resolve(idx, ref, here)
+    return resolve(idx, ref, os.path.dirname(rel))
 
 
 def within(a, b):
@@ -112,8 +115,8 @@ def build_graph(vault, cache, rejected, topics):
     listed = set()
     for i in indexes:
         here = os.path.dirname(i)
-        found = (os.path.normpath(join(here, r)) for k, r in parsed[hashes[i]][1] if k == "path")
-        listed |= {t for t in found if os.path.dirname(t) == here}
+        found = (in_wiki(vault, i, r) for k, r in parsed[hashes[i]][1] if k == "path")
+        listed |= {t for t in found if t and os.path.dirname(t) == here}
     ids = {p for p in files if p in listed and parsed[hashes[p]][0].get("type")}
     idx, named = name_index(vault), topic_names(topics)
     nodes, edges = [], set()
@@ -127,7 +130,7 @@ def build_graph(vault, cache, rejected, topics):
             {"id": p, **dict(fields, title=fields.get("title") or stem), "hash": hashes[p]}
         )
         for kind, ref in refs:
-            t = target(vault, idx, kind, ref, os.path.dirname(p))
+            t = target(vault, idx, kind, ref, p)
             if t in ids and t != p:
                 edges.add((p, t, "link"))
     for s in summaries(vault):

@@ -4,7 +4,7 @@ import os
 import re
 
 from .files import TOPICS, is_repo_root, join, md_files, read
-from .frontmatter import fm_blocks, fm_drift, fm_get, split_fm
+from .frontmatter import encoded, fm_blocks, fm_drift, fm_get, fm_paths, split_fm
 from .index import build_indexes, index_targets
 from .links import link_problems
 from .notes import agent_files
@@ -54,7 +54,11 @@ def check(vault, topics):
         for kind, detail in staleness(vault, s):
             problems.append((s, "stale: %s %s" % (kind, detail)))
         here = os.path.dirname(s)
-        for e in fm_drift(split_fm(read(vault, s))[0]):
+        fm = split_fm(read(vault, s))[0]
+        raw = [v for _, v in fm_paths(fm) if not encoded(v)]
+        if raw:
+            problems.append((s, "paths must be percent-encoded (run: links): " + ", ".join(raw)))
+        for e in fm_drift(fm):
             if not os.path.exists(os.path.join(vault, here, e.get("resource", ""))):
                 problems.append(
                     (
@@ -71,5 +75,6 @@ def check(vault, topics):
     for p in md_files(vault):
         if os.path.basename(p) != "log.md" and (p in agent or os.path.basename(p) != "index.md"):
             for msg in link_problems(vault, p, broken=p in agent):
-                problems.append((p, msg + (" (run: links)" if msg.startswith("wikilink") else "")))
+                fix = msg.startswith(("wikilink", "root-relative"))
+                problems.append((p, msg + (" (run: links)" if fix else "")))
     return problems

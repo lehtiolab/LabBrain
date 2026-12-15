@@ -71,6 +71,8 @@ skills and patterns come back here by pull request; raw traces never do.
 - **Code fills in whatever can be worked out from names, paths, dates, hashes or fixed text.** The
   model writes only what needs a note read.
 - **Code chooses file paths, never the model.**
+- **Every link is followed through `links.link_target` (or `in_wiki`), as OKF 0.3 reads it;** a
+  link or symlink out of the wiki is never read. Every path labbrain writes goes through `to_url`.
 - **A raw note's text is never rewritten.** `links` rewrites its link syntax; its header gains
   metadata only through `labbrain` commands. `generated` stays the author's. Everything else
   agent-written goes in summaries, `index.md` blocks and logs.

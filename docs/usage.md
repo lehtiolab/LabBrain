@@ -112,15 +112,21 @@ and exits with 0, or with `N problem(s).` and exits with 1.
 | `index.md may only carry okf_version, and only at a bundle root` | an `index.md` has other frontmatter, or has any below a bundle root | remove it |
 | `log.md date headings must be YYYY-MM-DD: …` | a `## ` heading in `log.md` that isn't a date | rewrite it, as `## 2026-01-05` |
 | `stale: changed …`, `stale: new …`, `stale: removed …`, `stale: children …` | see [`stale`](#labbrain-stale) | rebuild and stamp the summary (the `index` skill) |
+| `paths must be percent-encoded (run: links): …` | a summary records a path with a space or another reserved character as it is, as stamped before OKF 0.3 | `labbrain links` |
 | `drift_verification names a missing file: … (run: links)` | a summary's drift record names a file that was moved or deleted | `labbrain links`, which drops the record |
 | `out of date (run: index)` | an `index.md` differs from what `index` would write | `labbrain index` |
 | `wikilink [[…]] (run: links)` | a `[[wikilink]]`, in any file | `labbrain links` |
-| `broken <link>` | a relative link to a file that doesn't exist, in an agent-written file | fix the link |
+| `root-relative link /… (run: links)` | a link from the bundle root, such as `/Kitchen/Recipes.md`, in any file | `labbrain links` |
+| `broken <link>` | a link to a file that doesn't exist, in an agent-written file | fix the link |
+| `outside the wiki <link>` | a relative link that climbs out of the wiki, in an agent-written file | fix the link |
 | `vetoed in topics.yaml, choose others (run: topics): …` | a file carries a topic that a person vetoed | `labbrain topics` with other topics: the graph agent's work |
 | `topics.yaml: topics in use it doesn't list (run: vocabulary): …` | files carry topics that the vocabulary doesn't name yet | `labbrain vocabulary` |
 
-Broken links are only reported in agent-written files (summaries, agent guides, session summaries,
-paper concepts and `index.md`). A raw note may link to a note that hasn't been written yet.
+Broken links, and links out of the wiki, are only reported in agent-written files (summaries, agent
+guides, session summaries, paper concepts and `index.md`). A raw note may link to a note that hasn't
+been written yet. A link out of the wiki is never followed, so labbrain doesn't say whether its file
+exists. OKF 0.3 allows links from the bundle root; the wiki writes its links relative, so `check`
+reports them and `links` rewrites them.
 
 ```
 $ labbrain check
@@ -178,6 +184,9 @@ from the files on disk:
 - `children:` the summaries of its subfolders (left out if there are none);
 - `hash_method: git hash-object`;
 - `sources:` every file it covers (see [`stale`](#labbrain-stale)), with its git blob hash.
+
+Each path is relative to the summary's folder and percent-encoded, as OKF 0.3 writes paths:
+`Spice rack.md` is recorded as `Spice%20rack.md`.
 
 It keeps `title`, `description`, `verified`, `drift_verification` and any other key, and puts the
 keys in a fixed order. If the summary has no `type`, it gets `type: Folder Summary`, and if it has no
@@ -323,19 +332,25 @@ and `log.md`:
 | `[[Spice rack]]` | `[Spice rack](../Kitchen/Spice%20rack.md)` |
 | `![[diagram.png\|300]]` | `![diagram.png\|300](diagram.png)` |
 | `[Recipes](Recipes.md)`, when `Recipes.md` is in another folder | `[Recipes](../Kitchen/Recipes.md)` |
+| `[Recipes](/Kitchen/Recipes.md)`, in `Garden/Tomatoes.md` | `[Recipes](../Kitchen/Recipes.md)` |
 
 - **A name resolves the way Obsidian resolves it:** by file name, with the closest match to the
   linking file first. A name with a `/` must match the end of the path.
+- **A link from the bundle root** (it starts with `/`) starts at the root of the linking file's own
+  repo, as OKF 0.3 reads it.
 - **Spaces are written as `%20`.**
-- **Links inside code** (`` `…` `` and fenced blocks) are left alone.
+- **Links inside code** (`` `…` `` and fenced blocks) are left alone, and so are links that climb out
+  of the wiki.
 - **A link to a file that doesn't exist** is left as it is and reported as
-  `  unresolved in <file>: <name>`. Usually it is a note that hasn't been written yet.
+  `  unresolved in <file>: <name>`. Usually it is a note that hasn't been written yet. A link from
+  the bundle root is still rewritten as a relative link to the same place.
 
 Then it **carries the summaries' hashes forward.** A summary whose recorded hash matched a file
 before the rewrite gets the file's new hash, so a link-only edit doesn't make it look stale. The same
 goes for the hashes in `drift_verification`, and a drift record of a file that no longer exists is
 dropped, along with the `drift_verification` key itself once its last record goes. Real changes
-made before the run still show as stale.
+made before the run still show as stale. A summary stamped before OKF 0.3, whose recorded paths
+aren't percent-encoded, has them rewritten.
 
 It prints `rewrote links: <file>` and `carried hashes forward: <summary>`, and exits with 0.
 
@@ -547,13 +562,13 @@ next run builds the same one.
 
   | kind | from | to |
   |---|---|---|
-  | `link` | a file | a file its text links to, by `[[wikilink]]` or relative link, resolved the way Obsidian resolves it |
+  | `link` | a file | a file its text links to: a markdown link's path the way OKF 0.3 reads it (from the root of the file's repo when it starts with `/`), else a name the way Obsidian resolves it, as a `[[wikilink]]` is |
   | `covers` | a summary | a note it is built from (one of its `sources`) |
   | `child` | a summary | the summary of a subfolder under it |
   | `proposed` | a file | a file it shares two topics or more with, when no other edge joins them and neither file's folder holds the other's |
 
-  Links inside code, to files that don't exist, to files that aren't markdown or aren't ingested,
-  and to the file itself make no edge.
+  Links inside code, out of the wiki, to files that don't exist, to files that aren't markdown or
+  aren't ingested, and to the file itself make no edge.
 - **Proposed links are for people: code proposes them and never writes a link.** An author accepts
   one by adding the link to a file, and the proposal goes. A person turns one down with
   [`labbrain reject`](#labbrain-reject), and it isn't proposed again.

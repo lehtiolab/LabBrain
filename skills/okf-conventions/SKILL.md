@@ -70,7 +70,7 @@ children:                        # summaries of subfolders; absent if none
   - <Sub>/<Sub>_summary.md
 hash_method: git hash-object
 sources:                         # every file it was built from, with its git blob hash
-  - { resource: <path relative to the folder>, hash: <blob> }
+  - { resource: <path relative to the folder, percent-encoded>, hash: <blob> }
 ---
 ```
 
@@ -124,11 +124,14 @@ skill checks summaries against the files that change most.
 
 ## Links
 - **Use relative markdown links everywhere:** `[Note](../Folder/Note.md#Heading)`, with spaces
-  written as `%20`. Embed images as `![name.png](name.png)`.
+  written as `%20`. Embed images as `![name.png](name.png)`. Never a link from the bundle root
+  (`/Folder/Note.md`): OKF allows it, the wiki doesn't.
 - **Obsidian can write them:** in Settings → Files & links, turn off "Use [[Wikilinks]]" and set
   "New link format" to "Relative path to file".
-- **`labbrain check` flags wikilinks; `labbrain links` converts them.** It also keeps the summaries'
-  recorded hashes current, so an edit that only changes links doesn't look like a change.
+- **`labbrain check` flags wikilinks and links from the bundle root; `labbrain links` converts
+  them.** It also keeps the summaries' recorded hashes current, so an edit that only changes links
+  doesn't look like a change.
+- **A link never leaves the wiki** through `../`: link to a file outside it by its URL.
 
 ## Several repos
 A wiki can span several git repos. Each one is a bundle, with its own `index.md` and `log.md`.
@@ -142,7 +145,7 @@ Links can cross between them, and each change is committed in the repo that owns
 | `labbrain stamp --by ACTOR SUMMARY...` | records provenance after a rebuild | the summaries' frontmatter |
 | `labbrain index` | regenerates every `index.md` listing | `index.md` files |
 | `labbrain frontmatter --by ACTOR` | adds a minimal header to notes without a type | new notes' frontmatter |
-| `labbrain links [FILE...]` | turns wikilinks into relative links and carries hashes forward | notes' link syntax, summaries' hashes |
+| `labbrain links [FILE...]` | turns wikilinks and links from the bundle root into relative links, and carries hashes forward | notes' link syntax, summaries' hashes and paths |
 | `labbrain hot [--days D] [--min N] [--recheck R]` | lists often-changed files, the files that cite them, and which are due a drift check | nothing |
 | `labbrain drift-stamp --by ACTOR FILE [SUMMARY...]` | records a drift check | summaries' `drift_verification` |
 | `labbrain canvas FILE...` | draws JSON or YAML files as trees of boxes | pictures in `_maps/` only |
