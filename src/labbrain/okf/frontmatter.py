@@ -3,6 +3,7 @@
 import hashlib
 import json
 import re
+from urllib.parse import quote, unquote
 
 FM_RE = re.compile(r"\A---[ \t]*\r?\n(?:(.*?)\r?\n)?---[ \t]*(?:\r?\n|\Z)", re.S)
 
@@ -63,8 +64,9 @@ SCALAR = r'("(?:[^"\\]|\\.)*"|\'(?:[^\']|\'\')*\'|[^,}]+?)'
 SRC_FLOW = re.compile(r"^\s*-\s*\{\s*resource:\s*%s\s*,\s*hash:\s*([0-9a-f]{40})\s*\}\s*$" % SCALAR)
 
 
-def fm_sources(fm):
-    """[(resource, hash)] from a summary's `sources` block (flow or block entries)."""
+def fm_sources(fm, raw=False):
+    """[(path, hash)] from a summary's `sources` block (flow or block entries); with raw, each
+    resource as written, still percent-encoded."""
     out, cur = [], None
     for k, lines in fm_blocks(fm or ""):
         if k != "sources":
@@ -82,7 +84,8 @@ def fm_sources(fm):
                 out.append(cur)
             if cur is not None:
                 cur[m.group(2)] = unquote_yaml(m.group(3))
-    return [x if isinstance(x, tuple) else (x.get("resource"), x.get("hash")) for x in out]
+    pairs = [x if isinstance(x, tuple) else (x.get("resource"), x.get("hash")) for x in out]
+    return pairs if raw else [(r if r is None else unquote(r), h) for r, h in pairs]
 
 
 FLOW_ITEM = re.compile(r"^\s*-\s*\{(.*)\}\s*$")
@@ -95,17 +98,44 @@ PAIR_RE = re.compile(r"(\w+)\s*:\s*%s\s*(?:,|$)" % SCALAR)
 DRIFT_KEY = "drift_verification"
 
 
-def fm_drift(fm):
-    """[{resource, hash, commit, at, by}] from a summary's drift_verification block."""
+def fm_drift(fm, raw=False):
+    """[{resource, hash, commit, at, by}] from a summary's drift_verification block; resource is a
+    path, or with raw as written, still percent-encoded."""
     for k, lines in fm_blocks(fm or ""):
         if k == DRIFT_KEY:
             items = (FLOW_ITEM.match(line) for line in lines[1:])
-            return [
+            entries = [
                 {p.group(1): unquote_yaml(p.group(2)) for p in PAIR_RE.finditer(m.group(1).strip())}
                 for m in items
                 if m
             ]
+            if not raw:
+                for e in entries:
+                    if "resource" in e:
+                        e["resource"] = unquote(e["resource"])
+            return entries
     return []
+
+
+def to_url(path):
+    """A path as OKF 0.3 writes it (§6), with spaces and other reserved characters
+    percent-encoded: every path labbrain writes, in a link or a header. unquote reads it back, and
+    reads a path written before 0.3, unencoded, the same."""
+    return quote(path, safe="/")
+
+
+def fm_paths(fm):
+    """[(key, value)]: the paths a summary records, as written: each source, each file checked for
+    drift, its parent and its children."""
+    out = [("sources", r) for r, _ in fm_sources(fm, raw=True) if r]
+    out += [(DRIFT_KEY, e["resource"]) for e in fm_drift(fm, raw=True) if e.get("resource")]
+    out += [("parent", fm_get(fm, "parent"))] if fm_get(fm, "parent") else []
+    return out + [("children", c) for c in fm_list(fm, "children")]
+
+
+def encoded(value):
+    """True if a path is written the way to_url writes it."""
+    return value == to_url(unquote(value))
 
 
 def drift_lines(entries):
@@ -113,7 +143,7 @@ def drift_lines(entries):
     return ["%s:" % DRIFT_KEY] + [
         "  - { resource: %s, hash: %s, commit: %s, summary_hash: %s, at: %s, by: %s }"
         % (
-            ys(e["resource"]),
+            ys(to_url(e["resource"])),
             e["hash"],
             e.get("commit") or "none",
             e.get("summary_hash") or "none",
@@ -148,7 +178,7 @@ def set_fm_block(text, key, lines, after=("verified", "generated")):
     return with_fm(out, body)
 
 
-PLAIN = re.compile(r"[A-Za-z0-9_./~(-][A-Za-z0-9_ ./~@()':-]*")
+PLAIN = re.compile(r"[A-Za-z0-9_./~(-][A-Za-z0-9_ ./~@()'%:-]*")
 
 
 def ys(s):

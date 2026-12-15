@@ -3,15 +3,17 @@
 import os
 import re
 
-from .files import is_repo_root, join, md_files, read
-from .frontmatter import fm_blocks, fm_drift, fm_get, split_fm
+from .files import TOPICS, is_repo_root, join, md_files, read
+from .frontmatter import encoded, fm_blocks, fm_drift, fm_get, fm_paths, split_fm
 from .index import build_indexes, index_targets
 from .links import link_problems
 from .notes import agent_files
 from .summaries import staleness, summaries
+from .vocabulary import in_use, unlisted, vetoed_in_use
 
 
-def check(vault):
+def check(vault, topics):
+    """Every problem in the wiki, as (path, message); topics is the wiki's vocabulary."""
     problems = []
     for p in md_files(vault):
         base = os.path.basename(p)
@@ -36,11 +38,27 @@ def check(vault):
             problems.append((p, "no frontmatter (run: frontmatter)"))
         elif not fm_get(fm, "type"):
             problems.append((p, "frontmatter has no type (run: frontmatter)"))
+    used = in_use(vault)
+    vetoed = vetoed_in_use(used, topics)
+    for p in sorted({f for files in vetoed.values() for f in files}):
+        names = [n for n, files in vetoed.items() if p in files]
+        problems.append(
+            (p, "vetoed in topics.yaml, choose others (run: topics): " + ", ".join(names))
+        )
+    absent = unlisted(used, topics)
+    if absent:
+        problems.append(
+            (TOPICS, "topics in use it doesn't list (run: vocabulary): " + ", ".join(absent))
+        )
     for s in summaries(vault):
         for kind, detail in staleness(vault, s):
             problems.append((s, "stale: %s %s" % (kind, detail)))
         here = os.path.dirname(s)
-        for e in fm_drift(split_fm(read(vault, s))[0]):
+        fm = split_fm(read(vault, s))[0]
+        raw = [v for _, v in fm_paths(fm) if not encoded(v)]
+        if raw:
+            problems.append((s, "paths must be percent-encoded (run: links): " + ", ".join(raw)))
+        for e in fm_drift(fm):
             if not os.path.exists(os.path.join(vault, here, e.get("resource", ""))):
                 problems.append(
                     (
@@ -57,5 +75,6 @@ def check(vault):
     for p in md_files(vault):
         if os.path.basename(p) != "log.md" and (p in agent or os.path.basename(p) != "index.md"):
             for msg in link_problems(vault, p, broken=p in agent):
-                problems.append((p, msg + (" (run: links)" if msg.startswith("wikilink") else "")))
+                fix = msg.startswith(("wikilink", "root-relative"))
+                problems.append((p, msg + (" (run: links)" if fix else "")))
     return problems
