@@ -209,7 +209,7 @@ def test_a_damaged_rejection_stops_the_graph(vault, capsys):
 def test_the_command(vault, capsys):
     assert main(["graph", "--vault", str(vault)]) == 0
     assert capsys.readouterr().out == (
-        "wrote _maps/graph.json: 11 files; 13 link, 4 covers, 1 child and 0 proposed edges; "
+        "wrote _maps/graph.json: 11 file(s); 13 link, 4 covers, 1 child and 0 proposed edges; "
         "20 file(s) read, the rest unchanged\n"
         "3 file(s) not ingested yet: no header with a type, or not listed in their folder's "
         "index.md:\n"

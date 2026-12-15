@@ -434,7 +434,7 @@ def main(argv=None):
         graph, fresh = write_graph(vault, rejected, wiki.topics)
         kinds = [e["kind"] for e in graph["edges"]]
         print(
-            "wrote %s: %d files; %d link, %d covers, %d child and %d proposed edges; %d file(s) "
+            "wrote %s: %d file(s); %d link, %d covers, %d child and %d proposed edges; %d file(s) "
             "read, the rest unchanged"
             % (
                 GRAPH,

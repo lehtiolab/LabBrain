@@ -587,13 +587,13 @@ next run builds the same one.
 
 ```
 $ labbrain graph
-wrote _maps/graph.json: 11 files; 13 link, 4 covers, 1 child and 0 proposed edges; 19 file(s) read, the rest unchanged
+wrote _maps/graph.json: 11 file(s); 13 link, 4 covers, 1 child and 0 proposed edges; 19 file(s) read, the rest unchanged
 2 file(s) not ingested yet: no header with a type, or not listed in their folder's index.md:
   Garden/Beans.md
   Kitchen/Shopping.md
 drew _maps/graph.html
 $ labbrain graph
-wrote _maps/graph.json: 11 files; 13 link, 4 covers, 1 child and 0 proposed edges; 0 file(s) read, the rest unchanged
+wrote _maps/graph.json: 11 file(s); 13 link, 4 covers, 1 child and 0 proposed edges; 0 file(s) read, the rest unchanged
 2 file(s) not ingested yet: no header with a type, or not listed in their folder's index.md:
   Garden/Beans.md
   Kitchen/Shopping.md
