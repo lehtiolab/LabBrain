@@ -30,12 +30,15 @@ def test_scalars_and_lists():
 
 
 def test_one_scalar_is_a_list_of_one():
-    """OKF 0.3 §11.2: a scalar is one item, never split at commas; null is no list."""
-    fm = "one: lab, notes\nnone: ~\nflow: [a, \"b, c\", 'd']\nempty: []"
+    """OKF 0.3 §11.2: a scalar is one item, never split at commas; null and empty are no list. A
+    flow list may run over two lines."""
+    fm = "one: lab, notes\nnone: ~\nflow: [a, \"b, c\", 'd']\nempty: []\nblank: ''\ntwo: [a,\n  b]"
     assert fm_list(fm, "one") == ["lab, notes"]
     assert fm_list(fm, "none") == []
     assert fm_list(fm, "flow") == ["a", "b, c", "d"]
     assert fm_list(fm, "empty") == []
+    assert fm_list(fm, "blank") == []
+    assert fm_list(fm, "two") == ["a", "b"]
 
 
 def test_an_unclosed_quote_is_kept_as_written():

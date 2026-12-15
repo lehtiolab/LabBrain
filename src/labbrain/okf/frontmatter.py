@@ -51,20 +51,19 @@ FLOW_SCALAR = re.compile(r'\s*("(?:[^"\\]|\\.)*"|\'(?:[^\']|\'\')*\'|[^,]*)\s*(?
 
 
 def fm_list(fm, key):
-    """A top-level list of scalars (block or flow style). One scalar is a list of one, never split
-    at commas, and null is no list (OKF 0.3 §11.2)."""
+    """A top-level list of scalars (block or flow style, over one line or more). One scalar is a
+    list of one, never split at commas; null and empty values count as none (OKF 0.3 §11.2)."""
     for k, lines in fm_blocks(fm or ""):
         if k != key:
             continue
-        head = lines[0].split(":", 1)[1].strip()
-        if head.startswith("[") and head.endswith("]"):
-            items = (m.group(1) for m in FLOW_SCALAR.finditer(head[1:-1]))
-            return [unquote_yaml(x) for x in items if x.strip()]
-        if head and head not in ("null", "~"):
-            return [unquote_yaml(head)]
-        return [
-            unquote_yaml(line.strip()[2:]) for line in lines[1:] if line.strip().startswith("- ")
-        ]
+        head = " ".join([lines[0].split(":", 1)[1]] + lines[1:]).strip()
+        if head.startswith("["):
+            items = [m.group(1) for m in FLOW_SCALAR.finditer(head[1:].removesuffix("]"))]
+        elif head.lower() in ("null", "~") or head.startswith("- "):
+            items = [x.strip()[2:] for x in lines[1:] if x.strip().startswith("- ")]
+        else:
+            items = [head]
+        return [v for v in map(unquote_yaml, items) if v]
     return []
 
 

@@ -63,8 +63,8 @@ def entry(title, url, desc=None):
 
 def bundle_header(fm):
     """A bundle root's index.md frontmatter: okf_version, then the rest of fm (its frontmatter
-    now) as it is, since a regenerated index.md keeps it (OKF 0.3 §8.1)."""
-    rest = [line for k, lines in fm_blocks(fm or "") if k != "okf_version" for line in lines]
+    now) as it is but for blank lines, since a regenerated index.md keeps it (OKF 0.3 §8.1)."""
+    rest = [x for k, lines in fm_blocks(fm or "") if k != "okf_version" for x in lines if x.strip()]
     return ["---", 'okf_version: "%s"' % OKF_VERSION, *rest, "---", ""]
 
 

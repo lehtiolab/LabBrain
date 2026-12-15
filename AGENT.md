@@ -68,10 +68,8 @@ skills and patterns come back here by pull request; raw traces never do.
 - **Agent metadata on a note needs its author's consent:** `annotate: true` in the note's header,
   written by `frontmatter` from the author's own `LABBRAIN_ANNOTATE`. What an agent adds is recorded
   in `annotated`. Never decided by whoever runs the job.
-- **LabBrain is stricter than OKF.** Where OKF allows more, LabBrain's rule stands and `check`
-  reports what breaks it: every `.md` file has a `type`, `index.md` carries only OKF's bundle keys.
-  Where OKF requires something, LabBrain does it too. OKF 0.3's rules for links and paths are not
-  in yet.
+- **LabBrain does what OKF requires, and where OKF allows more, its own rule stands:** every `.md`
+  file has a `type`; `index.md` carries only OKF's bundle keys. OKF 0.3's link rules are not in yet.
 - **Provenance is git blob hashes** (`git hash-object`), so `git cat-file -p` recovers the exact
   version a summary was built from.
 - **The frontmatter parser is hand-written,** so key order, flow mappings and quoting survive a

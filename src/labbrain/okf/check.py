@@ -20,14 +20,14 @@ class UniqueKeys(yaml.SafeLoader):
     """safe_load that refuses a key given twice in one mapping (OKF 0.3 §4)."""
 
     def construct_mapping(self, node, deep=False):
-        seen = set()
+        seen = []  # a list, since a key can be a list too
         for key_node, _ in node.value:
             key = self.construct_object(key_node, deep=deep)
-            if isinstance(key, (str, int, float, bool)) and key in seen:
+            if key in seen:
                 raise yaml.constructor.ConstructorError(
                     None, None, "found duplicate key %r" % key, key_node.start_mark
                 )
-            seen.add(key)
+            seen.append(key)
         return super().construct_mapping(node, deep)
 
 

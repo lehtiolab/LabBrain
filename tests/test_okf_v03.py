@@ -34,6 +34,13 @@ def test_index_keeps_bundle_metadata_and_sets_the_version(vault, git_env):
     assert root.read_text(encoding="utf-8") == text.replace(VERSION, VERSION + META, 1)
 
 
+def test_a_new_bundle_root_gets_a_clean_header(tmp_path):
+    (tmp_path / "Notes").mkdir()
+    (tmp_path / "Notes" / "A.md").write_text("---\ntype: Note\n---\n# A\n")
+    build_indexes(str(tmp_path))
+    assert (tmp_path / "index.md").read_text().startswith('---\nokf_version: "0.3"\n---\n\n# ')
+
+
 def test_frontmatter_in_a_folder_index(vault, git_env):
     index = vault / "Garden" / "index.md"
     index.write_text("---\ntitle: Garden\n---\n" + index.read_text(encoding="utf-8"))
@@ -52,6 +59,7 @@ def test_frontmatter_is_one_yaml_mapping(vault, git_env):
         "Nested.md": "type: Note\ngenerated: { by: human:a, by: human:b }",
         "Quote.md": 'type: "Note',
         "List.md": "- type\n- Note",
+        "Key.md": "? [a, b]\n: c\ntype: Note",
     }
     for name, fm in notes.items():
         (vault / "Garden" / name).write_text("---\n%s\n---\n# %s\n" % (fm, name))
@@ -63,6 +71,7 @@ def test_frontmatter_is_one_yaml_mapping(vault, git_env):
         "frontmatter isn't valid YAML: found duplicate key 'by' (line 3)"
     ]
     assert problems["Quote.md"][0].startswith("frontmatter isn't valid YAML")
+    assert problems["Key.md"][0].startswith("frontmatter isn't valid YAML")
     assert problems["List.md"] == [
         "frontmatter isn't a YAML mapping",
         "frontmatter has no type (run: frontmatter)",
