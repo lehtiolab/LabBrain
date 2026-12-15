@@ -39,7 +39,7 @@ jobs will run unattended at night.
 
 | part | role | state |
 |---|---|---|
-| `labbrain.okf` | OKF v0.3 mechanics: frontmatter, git hashes, summaries, links, `index.md`, drift, check | works; moved from `okf_vault.sh`, held by parity tests with the known differences below |
+| `labbrain.okf` | OKF v0.3 mechanics: frontmatter, git hashes, summaries, links, `index.md`, drift, check | works |
 | `labbrain.cli` | `labbrain <command>`, 8 commands; reads the settings | works |
 | `env/` | `.env.example`; a person's `.env` (`LABBRAIN_CONTRIBUTOR`, `LABBRAIN_VAULT`, `LABBRAIN_ANNOTATE`) | works |
 | `docs/` | how-to guides, usage, configuration; no per-function reference yet | first versions |
@@ -88,26 +88,6 @@ skills and patterns come back here by pull request; raw traces never do.
 - **A skill and the code it calls change together.** Commands are written in backticks
   (`` `labbrain stale` ``), and `tests/test_skills.py` fails on a command that doesn't exist.
 - **Skills and prompts are versioned like code.** A change to one alters output as much as a code change.
-- **`tests/reference/okf_vault.sh` is the contract until a deliberate change.**
-  - `tests/test_parity.py` runs it next to the package. Changing behaviour on purpose means changing
-    that test in the same commit and adding an audit-log entry.
-  - The known differences:
-    - it targets OKF 0.3: the tests run the reference with its `OKF_VERSION` set to `0.3`, and
-      nothing else changed;
-    - `index` keeps a bundle root's `index.md` frontmatter, and `check` accepts `title`,
-      `description` and `license` there;
-    - `check` also reports frontmatter that isn't one YAML mapping or gives a key twice, and
-      frontmatter in `log.md`;
-    - the vault is `--vault`, else the outermost folder from the working directory up whose
-      `index.md` declares `okf_version`, else `LABBRAIN_VAULT`. A vault that isn't a folder is refused;
-    - `frontmatter` needs `--by` or `LABBRAIN_CONTRIBUTOR`, and adds `annotate: true` to the
-      contributor's own notes when `LABBRAIN_ANNOTATE=true`;
-    - `stamp` refuses a file that isn't a folder summary, before writing anything;
-    - no task-board or Daily Recap handling;
-    - a file argument outside the vault is refused, before anything is written;
-    - `links` removes `drift_verification` when it drops the last record, instead of leaving the
-      key empty;
-    - argparse handles usage and help.
 
 ---
 
@@ -219,8 +199,8 @@ and silently carried into projects where it doesn't apply.
     `LABBRAIN_ENV` at an empty file.
 - **Fixtures are dummy data.** `tests/fixtures/vault/` is a made-up garden and kitchen: no real
   notes, names or lab data, ever.
-  - **A new case goes into the fixture vault, and `test_reference_sees_the_fixture` names it.** A
-    path the fixture stops reaching then fails loudly, instead of passing parity by never running.
+  - **A new case goes into the fixture vault, and `test_check_sees_every_case_in_the_fixture`
+    names it.** A case the fixture stops reaching then fails loudly, instead of passing unseen.
   - **The fixture's `.gitignore` is written by `conftest.py`.** Committed inside
     `tests/fixtures/vault/`, it would hide files from this repo.
 - **`.gitignore` is a denylist:** a new file is tracked unless a rule says otherwise.

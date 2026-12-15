@@ -96,7 +96,7 @@ docs/                   how-to guides, usage and configuration
 env/                    .env.example; your own .env, which git ignores
 logs/decisions/         when and why each agent decision was taken: one file each
 logs/audit_log.md       the same, from before logs/decisions/; frozen
-tests/                  pytest; reference/ holds okf_vault.sh, which the parity tests compare against
+tests/                  pytest, on a dummy wiki in fixtures/vault/
 ```
 
 ## Contributing

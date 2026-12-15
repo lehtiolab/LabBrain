@@ -1,8 +1,8 @@
-"""The CLI where it differs from okf_vault.sh: finding the vault, settings, required actors,
-paths outside the vault, argparse."""
+"""The CLI around the commands: finding the vault, settings, required actors, paths outside the
+vault, argparse."""
 
 import pytest
-from test_parity import snapshot
+from conftest import snapshot
 
 from labbrain.cli import COMMANDS, SETTINGS, BadSetting, find_vault, main, settings
 

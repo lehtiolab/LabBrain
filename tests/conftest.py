@@ -11,10 +11,6 @@ import pytest
 
 HERE = Path(__file__).parent
 FIXTURE = HERE / "fixtures" / "vault"
-REFERENCE = HERE / "reference" / "okf_vault.sh"
-# A deliberate difference (AGENT.md): labbrain writes OKF 0.3 where okf_vault.sh writes 0.2. The
-# tests run a copy of the reference with this one line changed, and nothing else.
-VERSION_LINE = ("OKF_VERSION = '0.2'", "OKF_VERSION = '0.3'")
 NOW = int(time.time())
 DAY = 86400
 
@@ -31,8 +27,6 @@ ENV.update(
     GIT_COMMITTER_NAME="Test",
     GIT_COMMITTER_EMAIL="test@example.org",
     TZ="UTC",
-    # The reference script runs `python3` from PATH: make it the interpreter under test.
-    PATH=os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", ""),
 )
 
 
@@ -46,26 +40,27 @@ def git(repo, *args, at=None):
     subprocess.run(["git", *args], cwd=repo, env=env, check=True, capture_output=True)
 
 
-@pytest.fixture(scope="session")
-def reference_script(tmp_path_factory):
-    """okf_vault.sh with its OKF version set to labbrain's, and otherwise unchanged."""
-    text = REFERENCE.read_text(encoding="utf-8")
-    assert text.count(VERSION_LINE[0]) == 1, "okf_vault.sh changed: update VERSION_LINE"
-    path = tmp_path_factory.mktemp("reference") / REFERENCE.name
-    path.write_text(text.replace(*VERSION_LINE), encoding="utf-8")
-    return path
-
-
-def reference(script, vault, *args):
-    """Run the reference script on vault."""
-    return subprocess.run(
-        ["sh", str(script), *args, "--vault", str(vault)],
+def labbrain(vault, *args):
+    """Run labbrain on vault the way it is used, in a process of its own: (exit status, output)."""
+    p = subprocess.run(
+        [sys.executable, "-m", "labbrain", *args, "--vault", str(vault)],
         cwd=vault,
         env=ENV,
-        check=True,
         capture_output=True,
         text=True,
     )
+    return p.returncode, p.stdout
+
+
+def snapshot(vault):
+    """Every file outside .git, by path."""
+    files = {}
+    for root, dirs, names in os.walk(vault):
+        dirs[:] = [d for d in dirs if d != ".git"]
+        for n in names:
+            p = Path(root, n)
+            files[str(p.relative_to(vault))] = p.read_bytes().decode("utf-8", "replace")
+    return files
 
 
 def append(path, text):
@@ -74,7 +69,7 @@ def append(path, text):
 
 
 @pytest.fixture(scope="session")
-def vault_template(tmp_path_factory, reference_script):
+def vault_template(tmp_path_factory):
     """A vault mid-life: summaries stamped 19 days ago, one note edited since (committed twice,
     then uncommitted), one new untracked note, and a sub-repo (Shelf/) with its own history."""
     vault = tmp_path_factory.mktemp("template") / "vault"
@@ -86,17 +81,9 @@ def vault_template(tmp_path_factory, reference_script):
         git(repo, "init", "-q", "-b", "main")
         git(repo, "add", "-A")
         git(repo, "commit", "-q", "-m", "notes", at=NOW - 20 * DAY)
-    reference(
-        reference_script,
-        vault,
-        "stamp",
-        "--by",
-        "agent/test",
-        "Garden/Garden_summary.md",
-        "Garden/Soil/Soil_summary.md",
-        "Shelf/Shelf_summary.md",
-    )
-    reference(reference_script, vault, "index")
+    summaries = "Garden/Garden_summary.md", "Garden/Soil/Soil_summary.md", "Shelf/Shelf_summary.md"
+    assert labbrain(vault, "stamp", "--by", "agent/test", *summaries)[0] == 0
+    assert labbrain(vault, "index")[0] == 0
     for repo in (vault, shelf):
         git(repo, "add", "-A")
         git(repo, "commit", "-q", "-m", "summaries", at=NOW - 19 * DAY)

@@ -1,5 +1,5 @@
-"""What OKF 0.3 changed in labbrain, beyond okf_vault.sh: bundle metadata in index.md, log.md
-without frontmatter, frontmatter that is one YAML mapping. Where OKF allows more, labbrain stays
+"""What OKF 0.3 changed in labbrain: bundle metadata in index.md, log.md without frontmatter,
+frontmatter that is one YAML mapping. Where OKF allows more, labbrain stays
 stricter. Links and paths come later."""
 
 from labbrain.okf.check import check
