@@ -4,9 +4,10 @@ import os
 import re
 
 import yaml
+from yaml.constructor import ConstructorError, SafeConstructor
 
 from .files import is_repo_root, join, md_files, read
-from .frontmatter import fm_blocks, fm_drift, fm_get, split_fm
+from .frontmatter import fm_drift, fm_get, fm_values, split_fm, yaml_error, yaml_problem
 from .index import build_indexes, index_targets
 from .links import link_problems
 from .notes import agent_files
@@ -16,31 +17,34 @@ from .summaries import staleness, summaries
 BUNDLE_KEYS = ("okf_version", "title", "description", "license")
 
 
-class UniqueKeys(yaml.SafeLoader):
-    """safe_load that refuses a key given twice in one mapping (OKF 0.3 §4)."""
+class UniqueKeys(SafeConstructor):
+    """What safe_load makes of a value, refusing a key given twice in one mapping (OKF 0.3 §4)."""
 
     def construct_mapping(self, node, deep=False):
         seen = []  # a list, since a key can be a list too
         for key_node, _ in node.value:
             key = self.construct_object(key_node, deep=deep)
             if key in seen:
-                raise yaml.constructor.ConstructorError(
+                raise ConstructorError(
                     None, None, "found duplicate key %r" % key, key_node.start_mark
                 )
             seen.append(key)
         return super().construct_mapping(node, deep)
 
 
-def yaml_problem(fm):
-    """What keeps a frontmatter block from being one YAML mapping without repeated keys; None if
-    nothing does. Read only: PyYAML never writes frontmatter."""
-    try:
-        data = yaml.load(fm, Loader=UniqueKeys)  # a SafeLoader: safe_load, plus the key check
-    except yaml.YAMLError as e:
-        mark = getattr(e, "problem_mark", None)
-        line = " (line %d)" % (mark.line + 2) if mark else ""  # + 1 for the opening ---
-        return "isn't valid YAML: %s%s" % (getattr(e, "problem", None) or e, line)
-    return None if isinstance(data, dict) else "isn't a YAML mapping"
+def value_problems(fm):
+    """The values other YAML tools can't load, in a header whose keys can all be read: a date that
+    doesn't exist, or a key given twice inside a value."""
+    out = []
+    for key, (node, raw) in fm_values(fm).items():
+        try:
+            UniqueKeys().construct_document(node)
+        except yaml.YAMLError as e:
+            out.append(yaml_error(e))
+        except Exception as e:  # a bad value makes PyYAML raise anything, from ValueError on
+            raw = " ".join(raw.split())[:80]
+            out.append("has a value YAML tools can't load: %s: %s (%s)" % (key, raw, e))
+    return out
 
 
 def check(vault):
@@ -48,11 +52,12 @@ def check(vault):
     for p in md_files(vault):
         base = os.path.basename(p)
         fm, body = split_fm(read(vault, p))
-        bad_yaml = fm and fm.strip() and base != "log.md" and yaml_problem(fm)
-        if bad_yaml:
-            problems.append((p, "frontmatter " + bad_yaml))
+        if fm is not None and base != "log.md":
+            unreadable = yaml_problem(fm)
+            for msg in [unreadable] if unreadable else value_problems(fm):
+                problems.append((p, "frontmatter " + msg))
         if base == "index.md":
-            extra = [k for k, _ in fm_blocks(fm or "") if k and k not in BUNDLE_KEYS]
+            extra = [k for k in fm_values(fm) if k not in BUNDLE_KEYS]
             if fm is not None and not is_repo_root(vault, os.path.dirname(p)):
                 problems.append((p, "index.md may carry frontmatter only at a bundle root"))
             elif extra:
@@ -90,7 +95,7 @@ def check(vault):
                         % e.get("resource"),
                     )
                 )
-    for rel in build_indexes(vault, dry=True):
+    for rel in build_indexes(vault, dry=True)[0]:
         problems.append((rel, "out of date (run: index)"))
     # Every note uses markdown links. Broken ones are only checked in agent-written files: a raw
     # note may link a note that isn't written yet (OKF allows it).

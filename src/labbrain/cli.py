@@ -13,7 +13,7 @@ from dotenv import dotenv_values
 from .okf.check import check
 from .okf.drift import RECHECK, drift_stamp, hot, is_due
 from .okf.files import RESERVED, md_files, read, text_files, write
-from .okf.frontmatter import content_hash, fm_get, split_fm
+from .okf.frontmatter import BadHeader, content_hash, fm_get, split_fm, yaml_problem
 from .okf.git import git_hashes
 from .okf.index import OKF_VERSION, build_indexes
 from .okf.links import carry_hashes, convert_links, name_index
@@ -122,6 +122,13 @@ def rel_arg(vault, p):
     return rel
 
 
+def say_refused(refused):
+    """Name the files whose header was left as it is, and why. Returns the exit status: 1 if any."""
+    for p, problem in refused:
+        print("not rewritten: %s: frontmatter %s" % (p, problem))
+    return 1 if refused else 0
+
+
 def parser():
     vault = argparse.ArgumentParser(add_help=False)
     # SUPPRESS: a subcommand that isn't given --vault must not overwrite one given before it.
@@ -224,16 +231,18 @@ def main(argv=None):
         wrong = [p for p in rest if summary_in(vault, os.path.dirname(p)) != p]
         for p in wrong:
             print("not a folder summary, so not stamped:", p)
-        if wrong:
+        headers = [(p, yaml_problem(split_fm(read(vault, p))[0])) for p in rest if p not in wrong]
+        if say_refused([h for h in headers if h[1]]) or wrong:
             return 2
         for p in rest:
             stamp(vault, p, args.by)
             print("stamped", p)
         return 0
     if cmd == "index":
-        for rel in build_indexes(vault):
+        changed, refused = build_indexes(vault)
+        for rel in changed:
             print("wrote", rel)
-        return 0
+        return say_refused(refused)
     if cmd == "frontmatter":
         by = args.by or cfg["LABBRAIN_CONTRIBUTOR"]
         if not by:
@@ -244,14 +253,16 @@ def main(argv=None):
             return 2
         # Your preference goes only into notes signed as you, never into someone else's.
         annotate = cfg["LABBRAIN_ANNOTATE"] and by == cfg["LABBRAIN_CONTRIBUTOR"]
+        refused = []
         for p in md_files(vault):
-            if (
-                os.path.basename(p) not in RESERVED
-                and not p.endswith("_summary.md")
-                and add_frontmatter(vault, p, by, annotate)
-            ):
-                print("added frontmatter:", p)
-        return 0
+            if os.path.basename(p) in RESERVED or p.endswith("_summary.md"):
+                continue
+            try:
+                if add_frontmatter(vault, p, by, annotate):
+                    print("added frontmatter:", p)
+            except BadHeader as e:
+                refused.append((p, e.problem))
+        return say_refused(refused)
     if cmd == "links":
         idx = name_index(vault)
         before = git_hashes(vault, text_files(vault))
@@ -265,9 +276,10 @@ def main(argv=None):
                 print("rewrote links:", p)
             for name in missing:
                 print("  unresolved in %s: %s" % (p, name))
-        for s in carry_hashes(vault, before, before_content):
+        updated, refused = carry_hashes(vault, before, before_content)
+        for s in updated:
             print("carried hashes forward:", s)
-        return 0
+        return say_refused(refused)
     if cmd == "hot":
         days, least, recheck = args.days, args.min, args.recheck
         rows = hot(vault, days, least, recheck)
@@ -331,12 +343,12 @@ def main(argv=None):
             print("no such file:", p)
             return 2
         files = rest[1:] or None
-        stamped, refused = drift_stamp(vault, p, args.by, files, args.recheck)
+        stamped, refused, unreadable = drift_stamp(vault, p, args.by, files, args.recheck)
         for f in stamped:
             print("drift-stamped", f)
         for f in refused:
             print("  not a summary, no tag:", f)
-        if not stamped and not refused:
+        if not stamped and not refused and not unreadable:
             print("nothing due for", p)
-        return 1 if refused else 0
+        return say_refused(unreadable) or (1 if refused else 0)
     return 2

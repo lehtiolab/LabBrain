@@ -30,7 +30,7 @@ def test_index_keeps_bundle_metadata_and_sets_the_version(vault, git_env):
     root = vault / "index.md"
     text = root.read_text(encoding="utf-8")
     root.write_text(text.replace(VERSION, 'okf_version: "0.2"\n' + META, 1), encoding="utf-8")
-    assert "index.md" in build_indexes(vault)
+    assert "index.md" in build_indexes(vault)[0]
     assert root.read_text(encoding="utf-8") == text.replace(VERSION, VERSION + META, 1)
 
 

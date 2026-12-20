@@ -71,10 +71,24 @@ actor must name the model that actually did the work. `frontmatter` falls back t
 | status | means |
 |---|---|
 | 0 | done; or nothing to do, or nothing wrong |
-| 1 | `check` found problems, `stale` found stale summaries, or `drift-stamp` was named a file that isn't a summary |
+| 1 | `check` found problems, `stale` found stale summaries, `drift-stamp` was named a file that isn't a summary, or a file was [not rewritten](#headers-labbrain-wont-rewrite) |
 | 2 | the command couldn't run: a missing argument, no wiki found, a path outside the wiki, a missing file, a file `stamp` won't take, or a bad setting. Nothing was written |
 
 So `labbrain check || echo "the wiki needs attention"` works in a script or a scheduled job.
+
+## Headers labbrain won't rewrite
+When a command changes a header, it replaces its own keys and puts the other lines back as they were
+written: your keys, their order and quoting, and comments on a line of their own. A comment at the
+end of a line that labbrain replaces goes with that line.
+
+To do that, it must be able to tell which lines belong to which key. When it can't, because the
+header isn't valid YAML or has two keys on one line, it leaves the whole header as it is, carries on
+with the other files, and exits with 1:
+```
+not rewritten: Garden/Beans.md: frontmatter isn't valid YAML: mapping values are not allowed in this context (line 3)
+```
+Here line 3 was `title: Beans: a trial`, which needs quotes: `title: "Beans: a trial"`. `labbrain
+check` lists every such header. Fix it, then run the command again.
 
 ## The commands
 | command | writes |
@@ -102,6 +116,9 @@ and exits with 0, or with `N problem(s).` and exits with 1.
 |---|---|---|
 | `frontmatter isn't valid YAML: … (line N)` | a header that YAML can't read, or that gives a key twice | fix the header |
 | `frontmatter isn't a YAML mapping` | a header that is a list or a single value, not `key: value` lines | fix the header |
+| `frontmatter doesn't start each key on a line of its own (line N)` | a header written as `{ type: Note, title: Beans }` | one key per line |
+| `frontmatter is nested too deep` | hundreds of lists or mappings inside one another | fix the header |
+| `frontmatter has a value YAML tools can't load: …` | a value that other tools would fail on, such as the date `2026-02-30` | fix the value, or quote it if it is meant as text |
 | `no frontmatter (run: frontmatter)` | a note has no header | `labbrain frontmatter` |
 | `frontmatter has no type (run: frontmatter)` | a header without a `type` | `labbrain frontmatter` |
 | `index.md may carry frontmatter only at a bundle root` | an `index.md` below a bundle root has a header | remove it |
@@ -177,8 +194,8 @@ from the files on disk:
 - `hash_method: git hash-object`;
 - `sources:` every file it covers (see [`stale`](#labbrain-stale)), with its git blob hash.
 
-It keeps `title`, `description`, `verified`, `drift_verification` and any other key, and puts the
-keys in a fixed order. If the summary has no `type`, it gets `type: Folder Summary`, and if it has no
+It keeps `title`, `description`, `verified`, `drift_verification`, any other key and the comments
+above a key, and puts the keys in a fixed order. If the summary has no `type`, it gets `type: Folder Summary`, and if it has no
 `title`, the first `# ` heading becomes one. The body is not touched.
 
 `--by` and at least one SUMMARY are required; without them it prints the usage and exits with 2.
@@ -186,7 +203,8 @@ keys in a fixed order. If the summary has no `type`, it gets `type: Folder Summa
 **Every SUMMARY must be a folder summary,** the one `stale` watches in its folder. Given anything
 else, such as a raw note, it prints `not a folder summary, so not stamped: <file>`, exits with 2, and
 writes nothing, not even the summaries named alongside it. A note would otherwise lose its author to
-the actor, and gain the folder's sources.
+the actor, and gain the folder's sources. The same goes for a summary whose header
+[can't be rewritten](#headers-labbrain-wont-rewrite).
 
 It prints `stamped <summary>` for each.
 
@@ -233,6 +251,7 @@ Each `index.md` lists, in this order:
 At a bundle root (the wiki's root, or the root of a git repo inside it), the file starts with the
 `okf_version` frontmatter. Whatever else that frontmatter holds, such as the bundle's `title`,
 `description` and `license`, is kept as it is, and an older `okf_version` is set to the current one.
+If that frontmatter [can't be rewritten](#headers-labbrain-wont-rewrite), the file is left as it is.
 
 Two blocks are kept as they are, after the listing: the **map**
 (`<!-- map:start -->` … `<!-- map:end -->`) and a folder's **related** block
@@ -336,7 +355,9 @@ goes for the hashes in `drift_verification`, and a drift record of a file that n
 dropped, along with the `drift_verification` key itself once its last record goes. Real changes
 made before the run still show as stale.
 
-It prints `rewrote links: <file>` and `carried hashes forward: <summary>`, and exits with 0.
+It prints `rewrote links: <file>` and `carried hashes forward: <summary>`, and exits with 0. A summary
+whose header [can't be rewritten](#headers-labbrain-wont-rewrite) keeps its old hashes, so it may show
+as stale.
 
 ```
 $ labbrain links

@@ -72,11 +72,12 @@ skills and patterns come back here by pull request; raw traces never do.
   file has a `type`; `index.md` carries only OKF's bundle keys. OKF 0.3's link rules are not in yet.
 - **Provenance is git blob hashes** (`git hash-object`), so `git cat-file -p` recovers the exact
   version a summary was built from.
-- **The frontmatter parser is hand-written,** so key order, flow mappings and quoting survive a
-  rewrite. PyYAML never writes frontmatter: it reads and writes whole data files, and reads
-  frontmatter only in `check`, to test that it is one YAML mapping.
-- **PyYAML reads with `safe_load`, or `load` with a `SafeLoader` subclass, never another loader:**
-  a file's content is untrusted input.
+- **PyYAML reads frontmatter and never writes it:** a rewrite puts back the lines people wrote, so
+  unknown keys, key order, comments and quoting survive. It writes whole data files only.
+- **A header YAML can't divide into keys is never rewritten.** The command names it and goes on;
+  `check` reports it.
+- **PyYAML composes frontmatter, never loads it,** so a value stays the text written. Data files are
+  read with `safe_load`, never `load`: a file's content is untrusted input.
 - **The runtime is the standard library plus `python-dotenv`,** which reads `env/.env`, **and
   PyYAML.** `git` is the one system dependency.
 - **`labbrain.okf` returns data and `cli.py` prints it.** No `print` below the CLI.

@@ -7,6 +7,7 @@ from urllib.parse import quote, unquote
 from .files import join, read, text_files, walk, write
 from .frontmatter import (
     DRIFT_KEY,
+    BadHeader,
     content_hash,
     drift_lines,
     fm_drift,
@@ -108,10 +109,11 @@ def carry_hashes(vault, before, before_content=None):
     Only where the record matched the file before the edit, so real staleness survives.
     before_content (summary -> content_hash before the edit) does the same for the summary_hash
     of its drift_verification entries, so a link fixed in the summary itself isn't an edit.
-    Returns the summaries that changed.
+    Returns (updated, refused): the summaries that changed, and those whose header can't be
+    rewritten, each with what is wrong in it.
     """
     after = git_hashes(vault, text_files(vault))
-    updated = []
+    updated, refused = [], []
 
     def carried(f, h):
         return after[f] if before.get(f) == h and after.get(f, h) != h else h
@@ -141,9 +143,12 @@ def carry_hashes(vault, before, before_content=None):
             # no lines once the last record is dropped: assemble() then removes the key
             managed[DRIFT_KEY] = drift_lines(drift) if drift else []
         if managed:
-            write(vault, s, with_fm(assemble(fm, managed, body), body))
-            updated.append(s)
-    return updated
+            try:
+                write(vault, s, with_fm(assemble(fm, managed, body), body))
+                updated.append(s)
+            except BadHeader as e:
+                refused.append((s, e.problem))
+    return updated, refused
 
 
 def link_problems(vault, rel, broken=True):

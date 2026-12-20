@@ -1,10 +1,9 @@
 """Raw notes and concept types: minimal frontmatter, and which files are agent-written."""
 
 import os
-import re
 
 from .files import RESERVED, md_files, read, write
-from .frontmatter import fm_get, split_fm, with_fm, ys
+from .frontmatter import fm_blocks, fm_get, split_fm, with_fm, ys
 from .summaries import SUMMARY_TYPE
 
 # Concepts an agent drafts from a published paper, in a paper bundle
@@ -14,7 +13,8 @@ AGENT_TYPES = (SUMMARY_TYPE, "Agent Guide", "Session Summary") + PAPER_TYPES
 
 def add_frontmatter(vault, rel, by, annotate):
     """Give a note a minimal OKF block without touching its body; with annotate, also
-    `annotate: true`, its author's consent to metadata added by agents. True if changed."""
+    `annotate: true`, its author's consent to metadata added by agents. True if changed. Raises
+    BadHeader."""
     text = read(vault, rel)
     nl = "\r\n" if "\r\n" in text else "\n"
     fm, body = split_fm(text)
@@ -28,13 +28,16 @@ def add_frontmatter(vault, rel, by, annotate):
         return True
     if fm_get(fm, "type"):
         return False
+    blocks = fm_blocks(fm)
+    keys = [k for k, _ in blocks]
     add = ["type: Note"]
-    if not re.search(r"^generated\s*:", fm, re.M):
+    if "generated" not in keys:
         add.append("generated: { by: %s }" % ys(by))
-    if not re.search(r"^annotate\s*:", fm, re.M):  # the author's own answer stands
+    if "annotate" not in keys:  # the author's own answer stands
         add += consent
-    head = re.match(r"---[ \t]*\r?\n", text).end()
-    write(vault, rel, text[:head] + nl.join(add) + nl + text[head:])
+    # a type without a value would be the same key twice
+    kept = [x for k, lines in blocks if k != "type" for x in lines]
+    write(vault, rel, with_fm(add + kept, body, nl))
     return True
 
 

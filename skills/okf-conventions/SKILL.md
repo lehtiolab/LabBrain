@@ -14,8 +14,13 @@ rereading the notes.
 `labbrain check` reports what breaks it: every `.md` file has a `type`, and `index.md` carries no
 key of its own.
 
-**Frontmatter is one YAML mapping:** `key: value` lines, no key given twice. Quote a value that
-would read as a number, a date or true/false, such as `okf_version: "0.3"`.
+**Frontmatter is one YAML mapping:** `key: value` lines, each key on a line of its own, none given
+twice. Quote a value that would read as a number, a date or true/false, such as `okf_version: "0.3"`,
+and one with a colon and a space in it, such as `title: "Beans: a trial"`.
+
+**`not rewritten: <file>: frontmatter …`** means labbrain couldn't tell the keys of that header apart,
+so it left the file as it was. In an agent-written file, fix the header and run the command again. In
+a raw note, report it to the author.
 
 ## Two kinds of file
 - **Raw notes are written by people, and their text stays as written.** Never rewrite, tidy,

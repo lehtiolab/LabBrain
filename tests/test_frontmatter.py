@@ -1,13 +1,20 @@
-"""The hand-written frontmatter parser, on the shapes stamp never writes but humans do."""
+"""Reading frontmatter, and telling its lines apart by key, on the shapes stamp never writes but
+humans do."""
+
+import pytest
 
 from labbrain.okf.frontmatter import (
+    BadHeader,
     content_hash,
+    fm_blocks,
     fm_drift,
     fm_get,
     fm_list,
     fm_sources,
     set_fm_block,
     split_fm,
+    with_fm,
+    yaml_problem,
     ys,
 )
 
@@ -92,3 +99,116 @@ def test_content_hash_ignores_bookkeeping():
     b = "---\ndescription: D\ngenerated: { by: b, at: now }\n---\nbody"
     assert content_hash(a) == content_hash(b)
     assert content_hash(a) != content_hash(a.replace("body", "body!"))
+
+
+def test_every_key_yaml_allows_gets_its_own_lines():
+    """A key filed under the one above it is lost when that one is rewritten."""
+    fm = "type: Note\n\"title\": Garden\n'x-a': 1\nlab.group: 2\nin charge: Ada"
+    assert fm_blocks(fm) == [
+        ["type", ["type: Note"]],
+        ["title", ['"title": Garden']],
+        ["x-a", ["'x-a': 1"]],
+        ["lab.group", ["lab.group: 2"]],
+        ["in charge", ["in charge: Ada"]],
+    ]
+    assert fm_get(fm, "title") == "Garden"
+
+
+def test_comments_above_a_key_are_a_block_of_their_own():
+    fm = (
+        "# first\ntype: Note  # inline\n"
+        "text: |\n  One.\n\n  # Two.\n\n"
+        "# about tags\n\ntags: [a]\n# end"
+    )
+    assert fm_blocks(fm) == [
+        [None, ["# first"]],
+        ["type", ["type: Note  # inline"]],
+        ["text", ["text: |", "  One.", "", "  # Two.", ""]],
+        [None, ["# about tags", ""]],
+        ["tags", ["tags: [a]"]],
+        [None, ["# end"]],
+    ]
+
+
+@pytest.mark.parametrize(
+    "fm",
+    [
+        "children: [a.md, b.md] # note",
+        "children: # note\n  - a.md\n  - b.md",
+        "children:\n  - a.md # note\n  - b.md",
+        "children: # note\n  [a.md,\n  b.md]",
+        "children:\n# note\n- 'a.md'\n- \"b.md\"",
+        "children: [a.md, b.md]\r\ntype: Note",
+    ],
+)
+def test_a_comment_is_never_part_of_a_list(fm):
+    assert fm_list(fm, "children") == ["a.md", "b.md"]
+
+
+def test_a_comment_is_never_part_of_a_scalar():
+    fm = "type: Note # c\ntitle: \"A # b\" # c\nquote: 'it''s' # c\nurl: a#b"
+    assert [fm_get(fm, k) for k in ("type", "title", "quote", "url")] == [
+        "Note",
+        "A # b",
+        "it's",
+        "a#b",
+    ]
+    assert fm_sources("sources: # c\n  - { resource: A.md, hash: %s } # c" % HASH) == [
+        ("A.md", HASH)
+    ]
+
+
+def test_values_stay_the_text_people_wrote():
+    """Composed, not loaded: PyYAML would make these a date, True, a number and a number."""
+    digits = "1" * 40
+    fm = "at: 2026-02-30\ndraft: yes\nversion: 0.30\nsources: [{ resource: A.md, hash: %s }]"
+    fm %= digits
+    assert [fm_get(fm, k) for k in ("at", "draft", "version")] == ["2026-02-30", "yes", "0.30"]
+    assert fm_sources(fm) == [("A.md", digits)]
+
+
+def test_a_source_without_a_hash_is_not_labbrains():
+    fm = "sources:\n  - { resource: https://example.org }\n  - { id: x, resource: A.md, hash: %s }"
+    assert fm_sources(fm % HASH) == [("A.md", HASH)]
+
+
+def test_a_unicode_line_separator_does_not_shift_the_lines():
+    """YAML 1.1 counts U+2028 as the end of a line."""
+    assert fm_blocks('title: "a\u2028b"\ntype: Note') == [
+        ["title", ['title: "a\u2028b"']],
+        ["type", ["type: Note"]],
+    ]
+
+
+def test_a_header_yaml_cannot_read_is_still_read_key_by_key():
+    fm = "type: Note\ntitle: Beans: a trial\ntags: [a, b] # c\n"
+    fm += "sources:\n  - { resource: A.md, hash: %s }" % HASH
+    assert yaml_problem(fm).startswith("isn't valid YAML")
+    assert (fm_get(fm, "type"), fm_get(fm, "title")) == ("Note", "Beans: a trial")
+    assert (fm_list(fm, "tags"), fm_sources(fm)) == (["a", "b"], [("A.md", HASH)])
+
+
+@pytest.mark.parametrize(
+    "fm, problem",
+    [
+        ("title: Beans: a trial", "isn't valid YAML"),
+        ('type: Note\n"type": Note', "isn't valid YAML: found duplicate key 'type' (line 3)"),
+        ("? [a, b]\n: c", "isn't valid YAML: a key is a list or a mapping (line 2)"),
+        ("- type", "isn't a YAML mapping"),
+        ("{ type: Note, title: Beans }", "doesn't start each key on a line of its own (line 2)"),
+        # More than the C loader could nest without crashing Python, so it must not get the header.
+        ("a: " + "[" * 6000 + "]" * 6000, "is nested too deep"),
+    ],
+)
+def test_a_header_that_cannot_be_divided_is_never_rewritten(fm, problem):
+    assert yaml_problem(fm).startswith(problem)
+    with pytest.raises(BadHeader):
+        set_fm_block("---\n%s\n---\nbody" % fm, "generated", ["generated: { by: a }"])
+
+
+def test_a_header_yaml_could_no_longer_read_is_never_saved():
+    with pytest.raises(BadHeader):
+        with_fm(["type: Note", "  title: Beans"], "body")
+    # YAML can name a value and reuse it: replacing the first leaves the second without one
+    with pytest.raises(BadHeader):
+        set_fm_block("---\na: &name 1\nb: *name\n---\n", "a", ["a: 2"])

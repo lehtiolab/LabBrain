@@ -20,7 +20,7 @@ There is one module per subject, in `src/labbrain/okf/`:
 | module | holds |
 |---|---|
 | `files.py` | reading, writing and walking the wiki's files; which files count as text |
-| `frontmatter.py` | the hand-written frontmatter parser and writer |
+| `frontmatter.py` | reading frontmatter with PyYAML, and writing it back as the lines people wrote |
 | `git.py` | every call to git: blob hashes, history, the repos inside the wiki |
 | `summaries.py` | what a summary should record, staleness, and stamping |
 | `notes.py` | raw notes: the minimal header, the concept types, which files are agent-written |
@@ -47,10 +47,15 @@ and prints their results. Nothing else prints.
   `add_frontmatter` adds its header. Any other metadata goes into a note's header only when the
   header says `annotate: true`, with an entry in `annotated`, and never replaces `generated`. Other
   output goes to summaries, `index.md` blocks or logs.
-- **Frontmatter goes through `frontmatter.py`.** PyYAML never writes frontmatter, on purpose: it
-  would reorder keys and change quoting. It reads and writes whole YAML data files, and reads
-  frontmatter only in `check`, to test that it is one YAML mapping. It reads with `yaml.safe_load`,
-  or a `SafeLoader` subclass, because a file's content is untrusted.
+- **Frontmatter goes through `frontmatter.py`.** PyYAML reads it and never writes it, on purpose:
+  writing would reorder keys, drop comments and change quoting.
+  - **To read,** use `fm_get`, `fm_list`, `fm_sources` or `fm_drift`. A value is the text as written,
+    never a date or a number. Reading never fails: a header YAML can't read is read key by key.
+  - **To rewrite,** use `set_fm_block`, or `fm_blocks` and `with_fm`: they hand you each key's lines,
+    and you replace only your own. They raise `BadHeader` on a header YAML can't divide into keys.
+    Catch it for each file, carry on with the others, and return the file with the problem.
+- **YAML data files are read with `yaml.safe_load`,** never `yaml.load`, because a file's content is
+  untrusted.
 - **Git goes through `git.py`.**
 - **An error is an exception that takes data.** Arguments in, attributes stored, and the message
   formatted in `__init__`:
