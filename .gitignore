@@ -15,7 +15,9 @@
 patterns/traces/
 
 # --- Agent stuff --------------------------------------------------------------
-.claude/
+.claude/*
+# The shared agent settings are tracked; a person's settings.local.json stays ignored.
+!.claude/settings.json
 .continue/
 
 # --- Environments -------------------------------------------------------------

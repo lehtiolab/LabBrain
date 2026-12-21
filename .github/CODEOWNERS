@@ -1,0 +1,4 @@
+# Who owns each part. An agent changes only what its person owns or was asked to change.
+*                                  @patrickCNMartin
+docs/version-control-agent.md      @AHTARazzak
+tests/test_commit.py               @AHTARazzak
