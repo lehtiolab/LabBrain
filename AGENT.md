@@ -37,19 +37,23 @@
 skills cover the parts that need a model. A person brings their own LLM and loads a skill. The same
 jobs will run unattended at night.
 
+**LabBrain and the lab wiki are separate repos; say which one you mean.** LabBrain is this code, on
+GitHub, changed through branches and PRs. The lab wiki is a git repo (or several) on the lab's side,
+with no remote, never pushed. `labbrain` commands touch only the wiki.
+
 | part | role | state |
 |---|---|---|
-| `labbrain.okf` | OKF mechanics: frontmatter, git hashes, summaries, links, `index.md`, drift, check | works; moved from `okf_vault.sh` unchanged, held by parity tests |
+| `labbrain.okf` | OKF v0.3 mechanics: frontmatter, git hashes, summaries, links, `index.md`, drift, check | works |
 | `labbrain.okf.search` | code-only search over the graph: headers, then full text, then links | experimental: being tried out |
 | `labbrain.okf.graph`, `.page` | the wiki's graph in `_maps/graph.json`: a cache, rebuilt from changed files only, never committed; and the page to explore it, from `graph_page.html` | experimental: being tried out |
 | `labbrain.okf.canvas`, `.hierarchy` | pictures of JSON and YAML data in `_maps/` (an Obsidian canvas or a web page), and the summaries as one tree to draw | experimental: being tried out |
-| `labbrain.cli` | `labbrain <command>`, 12 commands; reads the settings | works |
+| `labbrain.cli` | `labbrain <command>`, 13 commands; reads the settings | works |
 | `labbrain.okf.config` | the wiki's own config: `labbrain.yaml` and `topics.yaml` at its root | works |
 | `env/` | `.env.example`; a person's `.env` (`LABBRAIN_CONTRIBUTOR`, `LABBRAIN_VAULT`, `LABBRAIN_ANNOTATE`, `LABBRAIN_VIEW`) | works |
 | `docs/` | how-to guides, usage, configuration; no per-function reference yet | first versions |
 | `skills/` | `search`, `okf-conventions`, `summary-writing`, `index`, `drift`; `canvas` | first versions; `canvas` experimental |
 | `patterns/` | trace and pattern formats, dummy examples | draft; no code writes them yet |
-| *(planned)* | `llm()` with the model and preferences settings, the jobs, the night-run dispatcher, an MCP server | not started |
+| *(planned)* | `llm()` with the model and preferences settings, the jobs, the night-run dispatcher, the version-control worker ([design](docs/version-control-agent.md)), an MCP server | not started |
 | *(separate feature)* | task boards (Kanban): an Obsidian plugin's format, maybe a front-end feature later | not started; no board handling in the core |
 
 **One entry point:** `labbrain`, the same as `python -m labbrain`.
@@ -72,11 +76,18 @@ skills and patterns come back here by pull request; raw traces never do.
 - **Agent metadata on a note needs its author's consent:** `annotate: true` in the note's header,
   written by `frontmatter` from the author's own `LABBRAIN_ANNOTATE`. What an agent adds is recorded
   in `annotated`. Never decided by whoever runs the job.
+- **LabBrain does what OKF requires, and where OKF allows more, its own rule stands:** every `.md`
+  file has a `type`; `index.md` carries only OKF's bundle keys. OKF 0.3's link rules are not in yet.
+- **Each job commits its own work in the wiki with `labbrain commit`,** so a run can be reverted on
+  its own. Nothing pushes the wiki: it has no remote.
 - **Provenance is git blob hashes** (`git hash-object`), so `git cat-file -p` recovers the exact
   version a summary was built from.
-- **The frontmatter parser is hand-written,** so key order, flow mappings and quoting survive a
-  rewrite. PyYAML never touches frontmatter: it reads and writes whole data files only.
-- **PyYAML reads with `safe_load`, never `load`:** a file's content is untrusted input.
+- **PyYAML reads frontmatter and never writes it:** a rewrite puts back the lines people wrote, so
+  unknown keys, key order, comments and quoting survive. It writes whole data files only.
+- **A header YAML can't divide into keys is never rewritten.** The command names it and goes on;
+  `check` reports it.
+- **PyYAML composes frontmatter, never loads it,** so a value stays the text written. Data files are
+  read with `safe_load`, never `load`: a file's content is untrusted input.
 - **The runtime is the standard library plus `python-dotenv`,** which reads `env/.env`, **and
   PyYAML.** `git` is the one system dependency.
 - **`labbrain.okf` returns data and `cli.py` prints it.** No `print` below the CLI.
@@ -86,23 +97,6 @@ skills and patterns come back here by pull request; raw traces never do.
 - **A skill and the code it calls change together.** Commands are written in backticks
   (`` `labbrain stale` ``), and `tests/test_skills.py` fails on a command that doesn't exist.
 - **Skills and prompts are versioned like code.** A change to one alters output as much as a code change.
-- **`tests/reference/okf_vault.sh` is the contract until a deliberate change.**
-  - `tests/test_parity.py` runs it next to the package. Changing behaviour on purpose means changing
-    that test in the same commit and adding an audit-log entry.
-  - The known differences:
-    - the vault is `--vault`, else the outermost folder from the working directory up whose
-      `index.md` declares `okf_version`, else `LABBRAIN_VAULT`. A vault that isn't a folder is refused;
-    - `frontmatter` needs `--by` or `LABBRAIN_CONTRIBUTOR`, and adds `annotate: true` to the
-      contributor's own notes when `LABBRAIN_ANNOTATE=true`;
-    - `stamp` refuses a file that isn't a folder summary, before writing anything;
-    - no task-board or Daily Recap handling;
-    - a file argument outside the vault is refused, before anything is written;
-    - `links` removes `drift_verification` when it drops the last record, instead of leaving the
-      key empty;
-    - nothing looks inside `_maps/` at the root of the wiki or of a repo in it, where labbrain
-      draws its pictures, nor at `labbrain.yaml` and `topics.yaml` at the wiki root;
-    - a bad wiki config stops every command;
-    - argparse handles usage and help.
 
 ---
 
@@ -216,8 +210,8 @@ and silently carried into projects where it doesn't apply.
     `LABBRAIN_ENV` at an empty file.
 - **Fixtures are dummy data.** `tests/fixtures/vault/` is a made-up garden and kitchen: no real
   notes, names or lab data, ever.
-  - **A new case goes into the fixture vault, and `test_reference_sees_the_fixture` names it.** A
-    path the fixture stops reaching then fails loudly, instead of passing parity by never running.
+  - **A new case goes into the fixture vault, and `test_check_sees_every_case_in_the_fixture`
+    names it.** A case the fixture stops reaching then fails loudly, instead of passing unseen.
   - **The fixture's `.gitignore` is written by `conftest.py`.** Committed inside
     `tests/fixtures/vault/`, it would hide files from this repo.
 - **`.gitignore` is a denylist:** a new file is tracked unless a rule says otherwise.

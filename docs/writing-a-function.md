@@ -21,7 +21,7 @@ There is one module per subject, in `src/labbrain/okf/`:
 |---|---|
 | `config.py` | the wiki's own config: `labbrain.yaml` and `topics.yaml` |
 | `files.py` | reading, writing and walking the wiki's files; which files count as text |
-| `frontmatter.py` | the hand-written frontmatter parser and writer |
+| `frontmatter.py` | reading frontmatter with PyYAML, and writing it back as the lines people wrote |
 | `git.py` | every call to git: blob hashes, history, the repos inside the wiki |
 | `summaries.py` | what a summary should record, staleness, and stamping |
 | `notes.py` | raw notes: the minimal header, the concept types, which files are agent-written |
@@ -53,9 +53,15 @@ and prints their results. Nothing else prints.
   `add_frontmatter` adds its header. Any other metadata goes into a note's header only when the
   header says `annotate: true`, with an entry in `annotated`, and never replaces `generated`. Other
   output goes to summaries, `index.md` blocks or logs.
-- **Frontmatter goes through `frontmatter.py`.** PyYAML is never used on frontmatter, on purpose:
-  it would reorder keys and change quoting. It reads and writes whole YAML data files only, and
-  reads with `yaml.safe_load`, because a file's content is untrusted.
+- **Frontmatter goes through `frontmatter.py`.** PyYAML reads it and never writes it, on purpose:
+  writing would reorder keys, drop comments and change quoting.
+  - **To read,** use `fm_get`, `fm_list`, `fm_sources` or `fm_drift`. A value is the text as written,
+    never a date or a number. Reading never fails: a header YAML can't read is read key by key.
+  - **To rewrite,** use `set_fm_block`, or `fm_blocks` and `with_fm`: they hand you each key's lines,
+    and you replace only your own. They raise `BadHeader` on a header YAML can't divide into keys.
+    Catch it for each file, carry on with the others, and return the file with the problem.
+- **YAML data files are read with `yaml.safe_load`,** never `yaml.load`, because a file's content is
+  untrusted.
 - **Git goes through `git.py`.**
 - **An error is an exception that takes data.** Arguments in, attributes stored, and the message
   formatted in `__init__`:
@@ -91,8 +97,8 @@ Then the code, in the loop over summaries in `check.py`:
         if not fm_get(split_fm(read(vault, s))[0], "description"):
             problems.append((s, "no description"))
 ```
-Then run the whole suite. The parity tests compare `check` with the original script on the dummy
-wiki. Its summaries all have a description, so they still pass. If they didn't, see
+Then run the whole suite. `tests/test_commands.py` runs `check` on the dummy wiki, whose summaries
+all have a description, so it still passes. If it didn't, see
 [Changing behaviour on purpose](#changing-behaviour-on-purpose).
 
 ## Making it a command
@@ -117,14 +123,13 @@ and each of its options.
 - **A test never writes into the repo, never calls a live model, and never reads your `env/.env`.**
 - **Dummy data only:** the garden and the kitchen. No real notes, names or lab data, ever.
 - **A case the dummy wiki doesn't cover** goes into `tests/fixtures/vault/`, and is named in
-  `test_reference_sees_the_fixture`, so the test fails loudly if the fixture ever stops reaching it.
+  `test_check_sees_every_case_in_the_fixture`, so the test fails loudly if the fixture ever stops
+  reaching it.
 
 ## Changing behaviour on purpose
-`tests/reference/okf_vault.sh` is the original script. `tests/test_parity.py` runs it next to the
-package on copies of the same wiki, and expects the same output and the same files. If your change
-alters what a command prints or writes on the dummy wiki:
-- change `test_parity.py` in the same commit;
-- add the difference to AGENT.md's list of known differences;
+`tests/test_commands.py` runs each command on a copy of the dummy wiki, and checks its exit status,
+what it prints and which files it changes. If your change alters any of these:
+- change that test in the same commit;
 - say why in the pull request, or, as an agent, through `dev-skills/logging`.
 
 ## Before you push

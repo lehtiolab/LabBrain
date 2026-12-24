@@ -1,8 +1,12 @@
 # LabBrain
 
 Tools and skills for agents that read and maintain a lab wiki written in the
-[Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md)
-(OKF v0.2). *Work in progress; nothing is deployed yet.*
+[Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md)
+(OKF v0.3). *Work in progress; nothing is deployed yet.*
+
+**LabBrain and the lab wiki are separate repos.** LabBrain is this code, on GitHub, changed through
+branches and pull requests. The lab wiki is the knowledge base it works on: kept in git on the lab's
+side, with no remote, and never pushed. `labbrain` commands read and commit the wiki only.
 
 The split is simple:
 - **code does what can be worked out** from file names, paths, dates and git hashes: headers,
@@ -69,6 +73,7 @@ the wiki, run `pixi run --manifest-path <LabBrain>/pixi.toml labbrain <command>`
 | `labbrain graph` | brings the wiki's graph up to date in `_maps/graph.json`, and draws a page to explore it in any browser |
 | `labbrain search WORD...` | finds files by their headers, then their text, then the links around them, with code only |
 | `labbrain hierarchy [FOLDER...]` | writes the folder summaries, of the whole wiki or of each FOLDER, as one tree with the links between them, to `_maps/`, and draws it |
+| `labbrain commit --by ACTOR -m MESSAGE` | at the end of a job: commits its changes in each wiki repo, once `check` passes; never pushes |
 
 ## Skills
 Instructions for an agent working on a wiki, in the `SKILL.md` format. Load the ones a job needs.
@@ -101,7 +106,7 @@ docs/                   how-to guides, usage and configuration
 env/                    .env.example; your own .env, which git ignores
 logs/decisions/         when and why each agent decision was taken: one file each
 logs/audit_log.md       the same, from before logs/decisions/; frozen
-tests/                  pytest; reference/ holds okf_vault.sh, which the parity tests compare against
+tests/                  pytest, on a dummy wiki in fixtures/vault/
 ```
 
 ## Contributing

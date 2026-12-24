@@ -28,12 +28,11 @@ testpaths = ["tests"]
 [tool.ruff]
 target-version = "py311"
 line-length = 100
-extend-exclude = ["tests/reference"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I"]
 
-# The parity tests run the package as a subprocess, the way it is used.
+# The command tests run the package as a subprocess, the way it is used.
 [tool.coverage.run]
 patch = ["subprocess"]
 source = ["labbrain"]

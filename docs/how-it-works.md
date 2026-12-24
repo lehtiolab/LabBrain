@@ -2,9 +2,13 @@
 
 ## The wiki
 A lab wiki, here, is a folder of markdown notes kept in git and written in the
-[Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md)
-(OKF v0.2). Each file starts with a short YAML header, its *frontmatter*, whose `type` says what
+[Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md)
+(OKF v0.3). Each file starts with a short YAML header, its *frontmatter*, whose `type` says what
 the file is.
+
+The wiki is not LabBrain. LabBrain is the code in this repository, on GitHub, changed through
+branches and pull requests. The wiki is a separate git repo (or several) on the lab's side, with no
+remote, and is never pushed. LabBrain's commands read the wiki and commit to it, nothing else.
 
 There are two kinds of file:
 - **Raw notes,** written by people. Their text stays as their author wrote it. LabBrain makes two
@@ -100,8 +104,13 @@ to date:
 | the map and the log | **model** | adds `Fresh.md` to the map, and a log entry |
 | `labbrain index` | code | regenerates the listings |
 | `labbrain check` | code | must end with `OK` |
+| `labbrain commit --by <model> -m "index: …"` | code | commits the job's work in each wiki repo; never pushes |
 
-Only two of the eight steps call a model.
+Only two of the nine steps call a model.
+
+`labbrain commit` makes one commit per job in the wiki and stops. A planned wiki worker would take
+those commits in turn and hold back any that fail their checks: see
+[Version control agent](version-control-agent.md).
 
 ## Two ways to run a job
 - **By hand.** You bring your own LLM (Claude Code, Codex, a local model, anything that reads
@@ -122,7 +131,7 @@ A skill or pattern that works beyond one lab comes back here by pull request, wi
 taken out. Raw traces never leave the wiki.
 
 ## What exists today
-- **Works:** the twelve commands, the six wiki skills, the settings in `env/`, and the wiki's own
+- **Works:** the thirteen commands, the six wiki skills, the settings in `env/`, and the wiki's own
   config.
 - **Experimental:** the `canvas`, `hierarchy`, `graph` and `search` commands, and the `canvas` skill.
 - **Draft:** the trace and pattern formats.

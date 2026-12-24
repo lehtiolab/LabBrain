@@ -5,10 +5,22 @@ description: The rules an OKF lab wiki follows and that labbrain checks. Covers 
 
 # OKF conventions in a lab wiki
 
-The wiki is an [Open Knowledge Format v0.2](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md)
+The wiki is an [Open Knowledge Format v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md)
 bundle: a directory of markdown files, each with YAML frontmatter that carries a `type`. labbrain
 adds git blob hashes to OKF's provenance, so code can check whether a summary is stale without
 rereading the notes.
+
+**The wiki is stricter than OKF.** Where OKF allows more, the rule below stands, and
+`labbrain check` reports what breaks it: every `.md` file has a `type`, and `index.md` carries no
+key of its own.
+
+**Frontmatter is one YAML mapping:** `key: value` lines, each key on a line of its own, none given
+twice. Quote a value that would read as a number, a date or true/false, such as `okf_version: "0.3"`,
+and one with a colon and a space in it, such as `title: "Beans: a trial"`.
+
+**`not rewritten: <file>: frontmatter …`** means labbrain couldn't tell the keys of that header apart,
+so it left the file as it was. In an agent-written file, fix the header and run the command again. In
+a raw note, report it to the author.
 
 ## Two kinds of file
 - **Raw notes are written by people, and their text stays as written.** Never rewrite, tidy,
@@ -98,9 +110,12 @@ sources:                         # every file it was built from, with its git bl
     - a folder's **related** block, between `<!-- related:start -->` and `<!-- related:end -->`: the
       links its notes ask for, one per line, as
       `* [Note § Heading](Note.md#Heading) → [Target](path) - what the note says`.
-- **Frontmatter in `index.md`:** only a bundle root's `index.md` has any, and it holds only
-  `okf_version: "0.2"`.
+- **Frontmatter in `index.md`:** only a bundle root's `index.md` has any. It holds
+  `okf_version: "0.3"`, which `labbrain index` writes, and may hold the bundle's `title`, a
+  one-sentence `description` of what it covers and when to use it, and its `license`: a person's
+  choice, which `labbrain index` keeps. No other key.
 - **`log.md`** at each bundle root records changes, newest first, under `## YYYY-MM-DD` headings.
+  It has no frontmatter.
 - **`_maps/`** at the root of the wiki, or of a git repo in it, holds the pictures labbrain draws. Git ignores it, labbrain never
   reads it, and nothing in it is part of the wiki: no summary covers it and no listing shows it.
   Never write there by hand.
@@ -128,6 +143,7 @@ skill checks summaries against the files that change most.
 ## Several repos
 A wiki can span several git repos. Each one is a bundle, with its own `index.md` and `log.md`.
 Links can cross between them, and each change is committed in the repo that owns the file.
+Agents commit, with `labbrain commit`; nothing pushes, because the wiki has no remote.
 
 ## Commands
 | command | what it does | writes |
@@ -144,6 +160,7 @@ Links can cross between them, and each change is committed in the repo that owns
 | `labbrain graph` | the wiki's graph, a cache rebuilt from changed files | `_maps/` only |
 | `labbrain search WORD... [--depth N] [--text]` | files by header, then text, then links; code only | `_maps/` only |
 | `labbrain hierarchy [FOLDER...]` | the summaries, of the wiki or of each FOLDER, as one tree with their links, and its picture | `_maps/` only |
+| `labbrain commit --by ACTOR -m MESSAGE` | commits a job's changes in each repo, once `check` passes; never pushes | a commit per repo |
 
 ## Running labbrain
 Run `labbrain <command>` from the wiki root, or from anywhere with `--vault <wiki root>`. File
