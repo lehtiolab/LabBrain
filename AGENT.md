@@ -44,12 +44,16 @@ with no remote, never pushed. `labbrain` commands touch only the wiki.
 | part | role | state |
 |---|---|---|
 | `labbrain.okf` | OKF v0.3 mechanics: frontmatter, git hashes, summaries, links, `index.md`, drift, check | works |
-| `labbrain.cli` | `labbrain <command>`, 9 commands; reads the settings | works |
-| `env/` | `.env.example`; a person's `.env` (`LABBRAIN_CONTRIBUTOR`, `LABBRAIN_VAULT`, `LABBRAIN_ANNOTATE`) | works |
+| `labbrain.okf.search` | code-only search over the graph: headers, then full text, then links | experimental: being tried out |
+| `labbrain.okf.graph`, `.page` | the wiki's graph in `_maps/graph.json`: a cache, rebuilt from changed files only, never committed; and the page to explore it, from `graph_page.html` | experimental: being tried out |
+| `labbrain.okf.canvas`, `.hierarchy` | pictures of JSON and YAML data in `_maps/` (an Obsidian canvas or a web page), and the summaries as one tree to draw | experimental: being tried out |
+| `labbrain.cli` | `labbrain <command>`, 13 commands; reads the settings | works |
+| `labbrain.okf.config` | the wiki's own config: `labbrain.yaml` and `topics.yaml` at its root | works |
+| `env/` | `.env.example`; a person's `.env` (`LABBRAIN_CONTRIBUTOR`, `LABBRAIN_VAULT`, `LABBRAIN_ANNOTATE`, `LABBRAIN_VIEW`) | works |
 | `docs/` | how-to guides, usage, configuration; no per-function reference yet | first versions |
-| `skills/` | `search`, `okf-conventions`, `summary-writing`, `index`, `drift` | first versions |
+| `skills/` | `search`, `okf-conventions`, `summary-writing`, `index`, `drift`; `canvas` | first versions; `canvas` experimental |
 | `patterns/` | trace and pattern formats, dummy examples | draft; no code writes them yet |
-| *(planned)* | `llm()` with the model and preferences settings, the jobs, the night-run dispatcher, the version-control worker ([design](docs/version-control-agent.md)), search code, an MCP server | not started |
+| *(planned)* | `llm()` with the model and preferences settings, the jobs, the night-run dispatcher, the version-control worker ([design](docs/version-control-agent.md)), an MCP server | not started |
 | *(separate feature)* | task boards (Kanban): an Obsidian plugin's format, maybe a front-end feature later | not started; no board handling in the core |
 
 **One entry point:** `labbrain`, the same as `python -m labbrain`.
@@ -112,8 +116,10 @@ from arguments and the environment: never hardcode URLs, keys, paths or people. 
 **A function is a capsule: everything it needs is in its arguments.**
 - Configuration is read once, at the edge (`cli.py`), and passed down. Nothing below it reads
   `os.environ` or `env/.env`.
-- **Settings are about the person, never the wiki.** A wiki-wide rule (thresholds, note types) is
-  not a setting: it would mean different things depending on who ran the job.
+- **Two levels of configuration.** A person's settings (`env/.env`) are about the person. A rule for
+  the whole wiki goes in `labbrain.yaml` or `topics.yaml` at the wiki root, committed and the same
+  for everyone; no setting overrides it, or it would mean different things depending on who ran the
+  job. Both are read once, in `cli.py`, and passed down field by field.
 - **A long signature beats a config object.** Nine named arguments are honest; a bag hides which
   fields are used.
 - **The tell is untestability.** A function that reads its own module can only be tested by patching.
