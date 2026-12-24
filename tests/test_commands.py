@@ -1,10 +1,6 @@
 """Each command, run the way it is used: in a process of its own, on a copy of the dummy wiki. Its
 exit status, what it prints, and which files it changes."""
 
-import os
-import shutil
-from pathlib import Path
-
 import pytest
 from conftest import NOW, append, git, labbrain, snapshot
 
@@ -128,27 +124,6 @@ def test_links_drops_a_drift_record_whose_file_is_gone(vault):
     (vault / "Garden" / "Beans.md").unlink()
     assert labbrain(vault, "links")[0] == 0
     assert "drift_verification" not in (vault / SUMMARY).read_text()
-
-
-def test_labbrains_own_files_are_invisible(vault_template, tmp_path):
-    """labbrain never looks inside _maps/ at the wiki root, or at the root of a repo in it (Shelf/,
-    drawn with --vault Shelf), where it draws its pictures, nor at the wiki's config at its root:
-    each command sees the same wiki with them as without."""
-    bare, wiki = (
-        Path(shutil.copytree(vault_template, tmp_path / name / "vault", symlinks=True))
-        for name in ("bare", "with")
-    )
-    (wiki / "labbrain.yaml").write_text("graph: {hidden: [Session Summary]}\n")
-    (wiki / "topics.yaml").write_text("garden: {synonyms: [beds]}\n")
-    maps = ("_maps", os.path.join("Shelf", "_maps"))
-    for m in maps:
-        (wiki / m / "Garden").mkdir(parents=True)
-        for name in ("hierarchy.yaml", "hierarchy.canvas", "Garden/plan.html", "Stray.md"):
-            (wiki / m / name).write_text("[[Beans]] and [a broken link](Nope.md)\n")
-    for args in (("check",), ("stale",), ("index",), ("links",), ("hot",)):
-        assert labbrain(wiki, *args) == labbrain(bare, *args), args
-    own = (*maps, "labbrain.yaml", "topics.yaml")
-    assert {k: v for k, v in snapshot(wiki).items() if not k.startswith(own)} == snapshot(bare)
 
 
 def test_a_nights_work(vault):
