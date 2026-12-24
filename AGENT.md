@@ -219,3 +219,22 @@ and silently carried into projects where it doesn't apply.
 - **Showing code "as diff":** write the proposed *after* version to the scratchpad, then run
   `"/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code" --diff <original> <proposed>`.
   Never modify a tracked file to render a diff.
+
+---
+
+## Rules and what enforces them
+
+A rule with nothing behind it gets broken. When a correction repeats, move it up this table's
+right-hand column: settings, then code, then a test, and a written rule only for judgment calls.
+
+| rule | enforced by |
+|---|---|
+| Nothing is posted to GitHub under a person's name until they've read its full text | `.claude/settings.json`: posting asks first, and `--body-file` is refused so the text is in the prompt |
+| No agent memory outside this repo (principle 8) | `.claude/settings.json`: `autoMemoryEnabled: false` |
+| Change only what your person owns or asked for; for another owner's part, say what it needs | judgment; owners are in `.github/CODEOWNERS` |
+| A skill names only commands that exist | `tests/test_skills.py` |
+| Docs change with the code | `tests/test_docs.py` |
+| No secrets in the repo | `detect-secrets`, pre-push and CI |
+| Lint and format | `ruff`, pre-push and CI |
+
+`.claude/settings.json` binds Claude Code only; other harnesses need their own setting.
