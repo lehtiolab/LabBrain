@@ -109,7 +109,8 @@ def test_summary_paths_are_percent_encoded(vault, git_env):
     summary.write_text(text.replace("Seed%20list.md", "Seed list.md"), encoding="utf-8")
     assert staleness(str(vault), SUMMARY) == []
     assert "paths must be percent-encoded (run: links): Seed list.md" in about(vault, SUMMARY)
-    assert SUMMARY in carry_hashes(str(vault), git_hashes(str(vault), text_files(str(vault))))
+    updated, refused = carry_hashes(str(vault), git_hashes(str(vault), text_files(str(vault))))
+    assert (SUMMARY in updated, refused) == (True, [])
     assert summary.read_text(encoding="utf-8") == text
 
 

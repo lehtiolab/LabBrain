@@ -9,25 +9,22 @@ raw note (skills/okf-conventions). `labbrain vocabulary` then adds the new ones 
 import os
 import re
 
+import yaml
+
 from .files import RESERVED, read, write
 from .frontmatter import (
-    SCALAR,
     fm_blocks,
     fm_get,
     fm_list,
+    loader,
+    scalar,
     set_fm_block,
     split_fm,
-    unquote_yaml,
     with_fm,
     ys,
 )
 from .notes import AGENT_TYPES
 from .summaries import SUMMARY_TYPE, assemble, now, summary_in
-
-ANNOTATED = re.compile(
-    r"^\s*-\s*\{\s*by:\s*%s\s*,\s*at:\s*([^,}\s]+)\s*,\s*keys:\s*\[([^\]]*)\]\s*\}\s*$" % SCALAR
-)
-
 
 MAX_NEW = 3  # new topics a file may bring at once, beyond those in topics.yaml
 
@@ -95,14 +92,27 @@ def entry(by, at, keys):
     return "  - { by: %s, at: %s, keys: [%s] }" % (ys(by), at, ", ".join(keys))
 
 
+def own_keys(line, by):
+    """The keys of by's entry if line is one, `- { by: …, at: …, keys: […] }`; else None."""
+    try:
+        node = yaml.compose(line, Loader=loader(line))
+    except yaml.YAMLError:
+        return None
+    item = node.value[0] if isinstance(node, yaml.SequenceNode) and node.value else None
+    fields = {k.value: v for k, v in item.value} if isinstance(item, yaml.MappingNode) else {}
+    keys = fields.get("keys")
+    if scalar(fields.get("by")) != by or not isinstance(keys, yaml.SequenceNode):
+        return None
+    return [v for v in map(scalar, keys.value) if v]
+
+
 def annotated_lines(fm, by, at, key):
     """The `annotated` block, with by's own entry naming key and dated at; other entries kept."""
     lines, found = ["annotated:"], False
     for k, block in fm_blocks(fm or ""):
         for line in block[1:] if k == "annotated" else []:
-            m = ANNOTATED.match(line)
-            if m and unquote_yaml(m.group(1)) == by:
-                keys = [x.strip() for x in m.group(3).split(",") if x.strip()]
+            keys = own_keys(line, by)
+            if keys is not None:
                 line, found = entry(by, at, list(dict.fromkeys(keys + [key]))), True
             if line.strip():
                 lines.append(line)

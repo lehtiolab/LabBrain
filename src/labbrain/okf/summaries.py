@@ -32,6 +32,7 @@ CANON = [
     "tags",
     "topics",
     "status",
+    "superseded_by",
     "stale_after",
     "generated",
     "verified",
@@ -121,7 +122,7 @@ def staleness(vault, spath):
 
 
 def stamp(vault, spath, by, at=None):
-    """Rewrite a summary's provenance block from the files on disk."""
+    """Rewrite a summary's provenance block from the files on disk. Raises BadHeader."""
     text = read(vault, spath)
     fm, body = split_fm(text)
     sdir = os.path.dirname(spath)
@@ -156,22 +157,18 @@ def children_lines(paths):
 
 
 def assemble(fm, managed, body):
-    """Frontmatter lines in canonical order: managed keys replaced, other keys kept."""
-    blocks = [b for b in fm_blocks(fm or "") if b[0]]
-    have = {k: lines for k, lines in blocks}
-    have.setdefault("type", ["type: " + SUMMARY_TYPE])
-    if "title" not in have and h1(body):
-        have["title"] = ["title: " + ys(h1(body))]
-    for k, lines in managed.items():
-        if lines:
-            have[k] = lines
+    """Frontmatter lines in canonical order: managed keys replaced, or removed if they have no
+    lines; other keys, and the comments above any key, as written. Raises BadHeader."""
+    have, above, comments = {}, {}, []
+    for k, lines in fm_blocks(fm or ""):
+        if k is None:  # never indented, or moved below a | text they would become part of it
+            comments = "\n".join(lines).lstrip().splitlines()
         else:
-            have.pop(k, None)
-    out = []
-    for k in CANON:
-        if k in have:
-            out += [line for line in have[k] if line.strip()]
-    for k, lines in blocks:
-        if k not in CANON and k in have:
-            out += [line for line in lines if line.strip()]
-    return [line.rstrip() for line in out]
+            have[k], above[k], comments = lines, comments, []
+    others = [k for k in have if k not in CANON]
+    have.setdefault("type", ["type: " + SUMMARY_TYPE])
+    if h1(body):
+        have.setdefault("title", ["title: " + ys(h1(body))])
+    have.update({k: lines or [] for k, lines in managed.items()})
+    out = [x for k in CANON + others for x in above.get(k, []) + have.get(k, [])]
+    return out + comments

@@ -39,7 +39,7 @@ A skill:
 | does | what can be worked out from names, paths, dates, git hashes or fixed text | what needs a note read: writing, comparing, judging |
 | gives | the same answer every time | an answer that varies with the model, and needs checking |
 | costs | nothing | tokens |
-| checked by | unit tests, and parity tests against the original script | `tests/test_skills.py` for its form; a trial run on a wiki for its content |
+| checked by | unit tests, and each command run on a dummy wiki | `tests/test_skills.py` for its form; a trial run on a wiki for its content |
 | lives | here; every wiki runs the same code | here as a seed; each wiki keeps and evolves its own copy |
 
 ## How they fit together

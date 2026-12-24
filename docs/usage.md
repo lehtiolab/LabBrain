@@ -26,9 +26,11 @@ labbrain works on one wiki per run, which the options call the *vault*. A wiki's
 whose `index.md` begins with:
 ```yaml
 ---
-okf_version: "0.2"
+okf_version: "0.3"
 ---
 ```
+It may also carry the bundle's `title`, a one-sentence `description` of what it holds, and its
+`license`, and nothing else.
 labbrain takes the first of these that applies:
 1. **`--vault DIR`,** if you give it.
 2. **The wiki you're in:** the outermost folder, from the working directory upwards, whose
@@ -57,23 +59,38 @@ the wiki without `--vault`.
   before it that were fine.
 
 ## Actors: `--by`
-`stamp`, `drift-stamp`, `frontmatter`, `topics` and `reject` write who did the work into the files they change:
+`stamp`, `drift-stamp`, `frontmatter`, `topics` and `reject` write who did the work into the files they change, and
+`commit` makes it the commit's author:
 - **an agent,** as `<tool>/<model>`: `claude-code/claude-opus-5-5`, `open-llm/qwen3-235b`;
 - **a person,** as `human:<name>`: `human:ada`.
 
 Never write an email address in an actor. `stamp` and `drift-stamp` have no default, because the
 actor must name the model that actually did the work. `frontmatter` falls back to
 `LABBRAIN_CONTRIBUTOR` (see [Configuration](configuration.md)). `reject` takes a person only, and
-falls back to `LABBRAIN_CONTRIBUTOR` too.
+falls back to `LABBRAIN_CONTRIBUTOR` too. `commit` refuses an actor with an `@`.
 
 ## Exit status
 | status | means |
 |---|---|
 | 0 | done; or nothing to do, or nothing wrong |
-| 1 | `check` found problems, `stale` found stale summaries, `drift-stamp` was named a file that isn't a summary, `search` found nothing, or `curate` found work for the graph agent |
+| 1 | `check` found problems (or `commit` did, so it committed nothing), `stale` found stale summaries, `drift-stamp` was named a file that isn't a summary, `search` found nothing, `curate` found work for the graph agent, or a file was [not rewritten](#headers-labbrain-wont-rewrite) |
 | 2 | the command couldn't run: a missing argument, no wiki found, a path outside the wiki, a missing file, a file `stamp` won't take, a file `canvas` can't draw, a `hierarchy` folder that isn't one, a topic `topics` won't write (vetoed, or a fourth new one), a `topics.yaml` that `vocabulary` can't add to, two files `reject` doesn't find among the proposed links, an agent as `reject`'s actor, a bad record in `_maps/rejected.jsonl`, a bad setting, or a bad wiki config. Nothing was written |
 
 So `labbrain check || echo "the wiki needs attention"` works in a script or a scheduled job.
+
+## Headers labbrain won't rewrite
+When a command changes a header, it replaces its own keys and puts the other lines back as they were
+written: your keys, their order and quoting, and comments on a line of their own. A comment at the
+end of a line that labbrain replaces goes with that line.
+
+To do that, it must be able to tell which lines belong to which key. When it can't, because the
+header isn't valid YAML or has two keys on one line, it leaves the whole header as it is, carries on
+with the other files, and exits with 1:
+```
+not rewritten: Garden/Beans.md: frontmatter isn't valid YAML: mapping values are not allowed in this context (line 3)
+```
+Here line 3 was `title: Beans: a trial`, which needs quotes: `title: "Beans: a trial"`. `labbrain
+check` lists every such header. Fix it, then run the command again.
 
 ## The commands
 | command | writes |
@@ -94,6 +111,7 @@ So `labbrain check || echo "the wiki needs attention"` works in a script or a sc
 | [`vocabulary`](#labbrain-vocabulary) | `topics.yaml`: the topics files use that it doesn't list yet, added at its end |
 | [`curate`](#labbrain-curate) | the graph, in `_maps/` |
 | [`reject`](#labbrain-reject) | `_maps/rejected.jsonl`, the proposed links people turned down |
+| [`commit`](#labbrain-commit) | a commit in each git repo with changes; never pushes |
 
 The examples below are real output from the dummy wiki in `tests/fixtures/vault/`.
 
@@ -102,14 +120,21 @@ The examples below are real output from the dummy wiki in `tests/fixtures/vault/
 labbrain check [--vault DIR]
 ```
 Runs every test below and lists each problem as `<file>: <problem>`. It writes nothing, not even the
-`index.md` files it finds out of date. It ends with `OK: vault is OKF 0.2 conformant and current.`
+`index.md` files it finds out of date. It ends with `OK: vault is OKF 0.3 conformant and current.`
 and exits with 0, or with `N problem(s).` and exits with 1.
 
 | problem | means | fix |
 |---|---|---|
+| `frontmatter isn't valid YAML: … (line N)` | a header that YAML can't read, or that gives a key twice | fix the header |
+| `frontmatter isn't a YAML mapping` | a header that is a list or a single value, not `key: value` lines | fix the header |
+| `frontmatter doesn't start each key on a line of its own (line N)` | a header written as `{ type: Note, title: Beans }` | one key per line |
+| `frontmatter is nested too deep` | hundreds of lists or mappings inside one another | fix the header |
+| `frontmatter has a value YAML tools can't load: …` | a value that other tools would fail on, such as the date `2026-02-30` | fix the value, or quote it if it is meant as text |
 | `no frontmatter (run: frontmatter)` | a note has no header | `labbrain frontmatter` |
 | `frontmatter has no type (run: frontmatter)` | a header without a `type` | `labbrain frontmatter` |
-| `index.md may only carry okf_version, and only at a bundle root` | an `index.md` has other frontmatter, or has any below a bundle root | remove it |
+| `index.md may carry frontmatter only at a bundle root` | an `index.md` below a bundle root has a header | remove it |
+| `index.md may only carry okf_version, title, description and license: …` | a bundle root's `index.md` has other keys | remove them |
+| `log.md may not carry frontmatter` | a `log.md` has a header | remove it |
 | `log.md date headings must be YYYY-MM-DD: …` | a `## ` heading in `log.md` that isn't a date | rewrite it, as `## 2026-01-05` |
 | `stale: changed …`, `stale: new …`, `stale: removed …`, `stale: children …` | see [`stale`](#labbrain-stale) | rebuild and stamp the summary (the `index` skill) |
 | `paths must be percent-encoded (run: links): …` | a summary records a path with a space or another reserved character as it is, as stamped before OKF 0.3 | `labbrain links` |
@@ -127,6 +152,10 @@ guides, session summaries, paper concepts and `index.md`). A raw note may link t
 been written yet. A link out of the wiki is never followed, so labbrain doesn't say whether its file
 exists. OKF 0.3 allows links from the bundle root; the wiki writes its links relative, so `check`
 reports them and `links` rewrites them.
+
+**labbrain is stricter than OKF.** OKF 0.3 lets a `.md` file without a `type` sit in a bundle as a
+plain file, and lets a bundle root's `index.md` carry keys of its own. In a labbrain wiki every `.md`
+file has a `type`, and `index.md` carries only OKF's bundle keys, so `check` reports both.
 
 ```
 $ labbrain check
@@ -188,8 +217,8 @@ from the files on disk:
 Each path is relative to the summary's folder and percent-encoded, as OKF 0.3 writes paths:
 `Spice rack.md` is recorded as `Spice%20rack.md`.
 
-It keeps `title`, `description`, `verified`, `drift_verification` and any other key, and puts the
-keys in a fixed order. If the summary has no `type`, it gets `type: Folder Summary`, and if it has no
+It keeps `title`, `description`, `verified`, `drift_verification`, any other key and the comments
+above a key, and puts the keys in a fixed order. If the summary has no `type`, it gets `type: Folder Summary`, and if it has no
 `title`, the first `# ` heading becomes one. The body is not touched.
 
 `--by` and at least one SUMMARY are required; without them it prints the usage and exits with 2.
@@ -197,7 +226,8 @@ keys in a fixed order. If the summary has no `type`, it gets `type: Folder Summa
 **Every SUMMARY must be a folder summary,** the one `stale` watches in its folder. Given anything
 else, such as a raw note, it prints `not a folder summary, so not stamped: <file>`, exits with 2, and
 writes nothing, not even the summaries named alongside it. A note would otherwise lose its author to
-the actor, and gain the folder's sources.
+the actor, and gain the folder's sources. The same goes for a summary whose header
+[can't be rewritten](#headers-labbrain-wont-rewrite).
 
 It prints `stamped <summary>` for each.
 
@@ -242,7 +272,9 @@ Each `index.md` lists, in this order:
   subfolders without notes. Images are left out.
 
 At a bundle root (the wiki's root, or the root of a git repo inside it), the file starts with the
-`okf_version` frontmatter.
+`okf_version` frontmatter. Whatever else that frontmatter holds, such as the bundle's `title`,
+`description` and `license`, is kept as it is, and an older `okf_version` is set to the current one.
+If that frontmatter [can't be rewritten](#headers-labbrain-wont-rewrite), the file is left as it is.
 
 Two blocks are kept as they are, after the listing: the **map**
 (`<!-- map:start -->` … `<!-- map:end -->`) and a folder's **related** block
@@ -352,7 +384,9 @@ dropped, along with the `drift_verification` key itself once its last record goe
 made before the run still show as stale. A summary stamped before OKF 0.3, whose recorded paths
 aren't percent-encoded, has them rewritten.
 
-It prints `rewrote links: <file>` and `carried hashes forward: <summary>`, and exits with 0.
+It prints `rewrote links: <file>` and `carried hashes forward: <summary>`, and exits with 0. A summary
+whose header [can't be rewritten](#headers-labbrain-wont-rewrite) keeps its old hashes, so it may show
+as stale.
 
 ```
 $ labbrain links
@@ -842,6 +876,32 @@ $ cat _maps/rejected.jsonl
 {"at": "2026-11-25T10:29:36Z", "by": "human:ada", "rejected": ["Kitchen/Pickling.md", "Shelf/Shelf_summary.md"]}
 ```
 
+### labbrain commit
+```
+labbrain commit --by ACTOR -m MESSAGE [--vault DIR]
+```
+Run at the end of every job, by the job itself, so each run can be reverted on its own. It first
+runs [`check`](#labbrain-check): if anything is off, it prints the problems, commits nothing and
+exits with 1. Otherwise, in each git repo of the wiki, it stages every change (`git add -A`, so
+`.gitignore` applies) and commits it with MESSAGE.
+- **ACTOR is the author,** in both the name and the email field (`claude-code/claude-opus-5-5
+  <claude-code/claude-opus-5-5>`), because no email address goes in a commit. It is the committer
+  too, unless git's environment sets one.
+- **A repo inside another is left out of the outer one,** so the outer repo never records it as an
+  embedded repo. Still list it in the outer repo's `.gitignore`, or `git status` shows it as untracked.
+- **It never pushes.** The wiki has no remote; its commits stay in its own history.
+- `--by` and `-m` (`--message`) are required; without them it prints the usage and exits with 2.
+
+It prints `committed <short hash> in <repo>` for each repo it committed in (`.` is the wiki's root),
+or `nothing to commit`.
+
+```
+$ labbrain commit --by claude-code/claude-opus-5-5 -m "index: watered tomatoes"
+committed 022755f in .
+$ labbrain commit --by claude-code/claude-opus-5-5 -m "index: watered tomatoes"
+nothing to commit
+```
+
 ## Common sequences
 **After notes changed** (the code steps of the `index` skill):
 ```sh
@@ -852,6 +912,7 @@ labbrain links
 labbrain stamp --by <tool>/<model> Garden/Garden_summary.md
 labbrain index
 labbrain check
+labbrain commit --by <tool>/<model> -m "index: <what changed>"
 ```
 
 **A drift scan** (the code steps of the `drift` skill):
@@ -861,6 +922,7 @@ labbrain hot
 # compare and fix the due summaries (the drift skill), then, for each hot file checked:
 labbrain drift-stamp --by <tool>/<model> Garden/Tomatoes.md
 labbrain check
+labbrain commit --by <tool>/<model> -m "drift: <what was checked>"
 ```
 
 **In a script, a git hook or a scheduled job:** `labbrain check` exits with 1 when anything is off.

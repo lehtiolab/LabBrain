@@ -1,12 +1,12 @@
-"""The CLI where it differs from okf_vault.sh: finding the vault, settings, required actors,
-paths outside the vault, argparse."""
+"""The CLI around the commands: finding the vault, settings, required actors, paths outside the
+vault, argparse."""
 
 import pytest
-from test_parity import snapshot
+from conftest import snapshot
 
 from labbrain.cli import COMMANDS, SETTINGS, BadSetting, find_vault, main, settings
 
-BUNDLE = '---\nokf_version: "0.2"\n---\n'
+BUNDLE = '---\nokf_version: "0.3"\n---\n'
 
 
 def test_the_outermost_bundle_root_wins(tmp_path):
@@ -201,7 +201,7 @@ def test_help_lists_every_command(capsys):
     assert e.value.code == 0
     out = capsys.readouterr().out
     assert all(c in out for c in COMMANDS)
-    assert len(COMMANDS) == 16
+    assert len(COMMANDS) == 17
 
 
 def test_no_command(capsys):

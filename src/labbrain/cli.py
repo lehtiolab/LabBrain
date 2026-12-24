@@ -1,6 +1,6 @@
-"""labbrain: keep an OKF v0.2 wiki conformant and current.
+"""labbrain: keep an OKF v0.3 wiki conformant and current.
 
-Spec: https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md
+Spec: https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md
 """
 
 import argparse
@@ -16,8 +16,8 @@ from .okf.config import BadWikiConfig, wiki_config
 from .okf.curate import curate
 from .okf.drift import RECHECK, drift_stamp, hot, is_due
 from .okf.files import MAPS, RESERVED, join, md_files, read, text_files, write
-from .okf.frontmatter import content_hash, fm_get, split_fm
-from .okf.git import git_hashes
+from .okf.frontmatter import BadHeader, content_hash, fm_get, split_fm, yaml_problem
+from .okf.git import commit, git_hashes
 from .okf.graph import GRAPH, BadRejection, dump, load_rejected, reject, write_graph
 from .okf.hierarchy import write_hierarchy
 from .okf.index import OKF_VERSION, build_indexes
@@ -77,6 +77,8 @@ COMMANDS = {
     "reject": "Turn down the link the graph proposes between two FILEs, as a person (--by "
     "human:<name>, else LABBRAIN_CONTRIBUTOR): recorded in _maps/rejected.jsonl, so it isn't "
     "proposed again. To accept one, add the link to a file.",
+    "commit": "At the end of a job: once check passes, stage and commit every change in each git "
+    "repo of the vault, with ACTOR as the author. Never pushes.",
 }
 
 
@@ -165,6 +167,13 @@ def rel_arg(vault, p):
     return rel
 
 
+def say_refused(refused):
+    """Name the files whose header was left as it is, and why. Returns the exit status: 1 if any."""
+    for p, problem in refused:
+        print("not rewritten: %s: frontmatter %s" % (p, problem))
+    return 1 if refused else 0
+
+
 def parser():
     vault = argparse.ArgumentParser(add_help=False)
     # SUPPRESS: a subcommand that isn't given --vault must not overwrite one given before it.
@@ -184,7 +193,7 @@ def parser():
         name: sub.add_parser(name, parents=[vault], help=text, description=text)
         for name, text in COMMANDS.items()
     }
-    for name in ("stamp", "drift-stamp"):
+    for name in ("stamp", "drift-stamp", "commit"):
         cmds[name].add_argument(
             "--by", metavar="ACTOR", help="who did it, e.g. claude-code/claude-opus-5-5"
         )
@@ -193,6 +202,7 @@ def parser():
         metavar="ACTOR",
         help="the notes' author, as human:<name> (default: LABBRAIN_CONTRIBUTOR)",
     )
+    cmds["commit"].add_argument("-m", "--message", help="the commit message")
     cmds["stamp"].add_argument("files", nargs="*", metavar="SUMMARY")
     cmds["links"].add_argument("files", nargs="*", metavar="FILE")
     cmds["canvas"].add_argument("files", nargs="*", metavar="FILE")
@@ -309,16 +319,18 @@ def main(argv=None):
         wrong = [p for p in rest if summary_in(vault, os.path.dirname(p)) != p]
         for p in wrong:
             print("not a folder summary, so not stamped:", p)
-        if wrong:
+        headers = [(p, yaml_problem(split_fm(read(vault, p))[0])) for p in rest if p not in wrong]
+        if say_refused([h for h in headers if h[1]]) or wrong:
             return 2
         for p in rest:
             stamp(vault, p, args.by)
             print("stamped", p)
         return 0
     if cmd == "index":
-        for rel in build_indexes(vault):
+        changed, refused = build_indexes(vault)
+        for rel in changed:
             print("wrote", rel)
-        return 0
+        return say_refused(refused)
     if cmd == "frontmatter":
         by = args.by or cfg["LABBRAIN_CONTRIBUTOR"]
         if not by:
@@ -329,14 +341,16 @@ def main(argv=None):
             return 2
         # Your preference goes only into notes signed as you, never into someone else's.
         annotate = cfg["LABBRAIN_ANNOTATE"] and by == cfg["LABBRAIN_CONTRIBUTOR"]
+        refused = []
         for p in md_files(vault):
-            if (
-                os.path.basename(p) not in RESERVED
-                and not p.endswith("_summary.md")
-                and add_frontmatter(vault, p, by, annotate)
-            ):
-                print("added frontmatter:", p)
-        return 0
+            if os.path.basename(p) in RESERVED or p.endswith("_summary.md"):
+                continue
+            try:
+                if add_frontmatter(vault, p, by, annotate):
+                    print("added frontmatter:", p)
+            except BadHeader as e:
+                refused.append((p, e.problem))
+        return say_refused(refused)
     if cmd == "links":
         idx = name_index(vault)
         before = git_hashes(vault, text_files(vault))
@@ -350,9 +364,10 @@ def main(argv=None):
                 print("rewrote links:", p)
             for name in missing:
                 print("  unresolved in %s: %s" % (p, name))
-        for s in carry_hashes(vault, before, before_content):
+        updated, refused = carry_hashes(vault, before, before_content)
+        for s in updated:
             print("carried hashes forward:", s)
-        return 0
+        return say_refused(refused)
     if cmd == "hot":
         days, least, recheck = args.days, args.min, args.recheck
         rows = hot(vault, days, least, recheck)
@@ -570,6 +585,8 @@ def main(argv=None):
         except (NotTopics, TooManyNew, NoTopicsHere) as e:
             print(e)
             return 2
+        except BadHeader as e:
+            return say_refused([(rest[0], e.problem)])
         print(
             "%s %s: %s" % ("set topics of" if changed else "unchanged:", rest[0], ", ".join(names))
         )
@@ -616,12 +633,31 @@ def main(argv=None):
             print("no such file:", p)
             return 2
         files = rest[1:] or None
-        stamped, refused = drift_stamp(vault, p, args.by, files, args.recheck)
+        stamped, refused, unreadable = drift_stamp(vault, p, args.by, files, args.recheck)
         for f in stamped:
             print("drift-stamped", f)
         for f in refused:
             print("  not a summary, no tag:", f)
-        if not stamped and not refused:
+        if not stamped and not refused and not unreadable:
             print("nothing due for", p)
-        return 1 if refused else 0
+        return say_refused(unreadable) or (1 if refused else 0)
+    if cmd == "commit":
+        if not args.by or not args.message:
+            print("usage: commit --by ACTOR -m MESSAGE   (e.g. --by claude-code/claude-opus-5-5)")
+            return 2
+        if "@" in args.by:
+            print("an actor is a tool or a person, never an email address:", args.by)
+            return 2
+        problems = check(vault, wiki.topics)
+        for p, msg in problems:
+            print("%s: %s" % (p, msg))
+        if problems:
+            print("%d problem(s), so nothing was committed." % len(problems))
+            return 1
+        done = commit(vault, args.by, args.message)
+        for repo, short in done:
+            print("committed %s in %s" % (short, repo or "."))
+        if not done:
+            print("nothing to commit")
+        return 0
     return 2

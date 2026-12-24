@@ -5,6 +5,7 @@ import os
 from .files import join, read, write
 from .frontmatter import (
     DRIFT_KEY,
+    BadHeader,
     content_hash,
     drift_lines,
     fm_drift,
@@ -172,7 +173,8 @@ def hot(vault, days, least, recheck=RECHECK):
 
 def drift_stamp(vault, p, by, files=None, recheck=RECHECK):
     """Record a drift check of p in the given summaries, or in every summary due for p.
-    Returns (stamped, refused): files that are not summaries can't hold the tag."""
+    Returns (stamped, refused, unreadable): files that are not summaries can't hold the tag, and
+    neither can one whose header can't be rewritten, paired with what is wrong in it."""
     cache = {}
     if files is None:
         s = covers(vault).get(p)
@@ -185,7 +187,7 @@ def drift_stamp(vault, p, by, files=None, recheck=RECHECK):
         "at": now(),
         "by": by,
     }
-    stamped, refused = [], []
+    stamped, refused, unreadable = [], [], []
     for f in files:
         if note_type(vault, f) != SUMMARY_TYPE:
             refused.append(f)
@@ -201,6 +203,9 @@ def drift_stamp(vault, p, by, files=None, recheck=RECHECK):
             dict(new, resource=os.path.relpath(p, here or "."), summary_hash=content_hash(text))
         )
         entries.sort(key=lambda e: e["resource"])
-        write(vault, f, set_fm_block(text, DRIFT_KEY, drift_lines(entries)))
-        stamped.append(f)
-    return stamped, refused
+        try:
+            write(vault, f, set_fm_block(text, DRIFT_KEY, drift_lines(entries)))
+            stamped.append(f)
+        except BadHeader as e:
+            unreadable.append((f, e.problem))
+    return stamped, refused, unreadable
