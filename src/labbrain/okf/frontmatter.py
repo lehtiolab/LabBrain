@@ -4,6 +4,7 @@ comments and quoting survive. PyYAML never writes it."""
 import hashlib
 import json
 import re
+from urllib.parse import quote, unquote
 
 import yaml
 
@@ -152,19 +153,51 @@ def fm_mappings(fm, key):
     ]
 
 
-def fm_sources(fm):
-    """[(resource, hash)] from a summary's `sources`; an entry without both isn't labbrain's."""
+def fm_sources(fm, raw=False):
+    """[(path, hash)] from a summary's `sources`; an entry without both isn't labbrain's. With raw,
+    each resource as written, still percent-encoded."""
     entries = fm_mappings(fm, "sources")
-    return [(e["resource"], e["hash"]) for e in entries if "resource" in e and "hash" in e]
+    return [
+        (e["resource"] if raw else unquote(e["resource"]), e["hash"])
+        for e in entries
+        if "resource" in e and "hash" in e
+    ]
 
 
 # A summary's record of when scan last checked it for drift against each file it hashes or cites.
 DRIFT_KEY = "drift_verification"
 
 
-def fm_drift(fm):
-    """[{resource, hash, commit, at, by}] from a summary's drift_verification block."""
-    return fm_mappings(fm, DRIFT_KEY)
+def fm_drift(fm, raw=False):
+    """[{resource, hash, commit, at, by}] from a summary's drift_verification block; resource is a
+    path, or with raw as written, still percent-encoded."""
+    entries = fm_mappings(fm, DRIFT_KEY)
+    if not raw:
+        for e in entries:
+            if "resource" in e:
+                e["resource"] = unquote(e["resource"])
+    return entries
+
+
+def to_url(path):
+    """A path as OKF 0.3 writes it (§6), with spaces and other reserved characters
+    percent-encoded: every path labbrain writes, in a link or a header. unquote reads it back, and
+    reads a path written before 0.3, unencoded, the same."""
+    return quote(path, safe="/")
+
+
+def fm_paths(fm):
+    """[(key, value)]: the paths a summary records, as written: each source, each file checked for
+    drift, its parent and its children."""
+    out = [("sources", r) for r, _ in fm_sources(fm, raw=True) if r]
+    out += [(DRIFT_KEY, e["resource"]) for e in fm_drift(fm, raw=True) if e.get("resource")]
+    out += [("parent", fm_get(fm, "parent"))] if fm_get(fm, "parent") else []
+    return out + [("children", c) for c in fm_list(fm, "children")]
+
+
+def encoded(value):
+    """True if a path is written the way to_url writes it."""
+    return value == to_url(unquote(value))
 
 
 def drift_lines(entries):
@@ -172,7 +205,7 @@ def drift_lines(entries):
     return ["%s:" % DRIFT_KEY] + [
         "  - { resource: %s, hash: %s, commit: %s, summary_hash: %s, at: %s, by: %s }"
         % (
-            ys(e["resource"]),
+            ys(to_url(e["resource"])),
             e["hash"],
             e.get("commit") or "none",
             e.get("summary_hash") or "none",
@@ -208,7 +241,7 @@ def set_fm_block(text, key, lines, after=("verified", "generated")):
     return with_fm(out, body)
 
 
-PLAIN = re.compile(r"[A-Za-z0-9_./~(-][A-Za-z0-9_ ./~@()':-]*")
+PLAIN = re.compile(r"[A-Za-z0-9_./~(-][A-Za-z0-9_ ./~@()'%:-]*")
 
 
 def ys(s):

@@ -4,6 +4,14 @@ import os
 
 RESERVED = ("index.md", "log.md")
 
+# Where labbrain draws its pictures: at the root of the wiki, and of each git repo in it, since
+# --vault can name an inner bundle. Git ignores it, and labbrain never looks inside it, so a
+# picture can't make a summary stale or show up in a listing.
+MAPS = "_maps"
+
+# The wiki's own config, at its root: committed, but no summary covers it and no listing shows it.
+CONFIG, TOPICS = "labbrain.yaml", "topics.yaml"
+
 
 # Files a summary is built from (hashed into `sources`); everything else is an attachment.
 TEXT_EXT = {
@@ -36,16 +44,23 @@ def join(*parts):
 
 
 def listdir(vault, d):
-    """Visible subfolders and files of d, sorted."""
+    """Visible subfolders and files of d, sorted. Hidden ones aren't part of the wiki, nor a
+    symlink out of it (OKF 0.3 §3.2)."""
     try:
         entries = sorted(os.listdir(os.path.join(vault, d)), key=str.lower)
     except FileNotFoundError:
         return [], []
-    dirs, files = [], []
+    dirs, files, root = [], [], os.path.realpath(vault)
     for e in entries:
-        if e.startswith("."):
+        full = os.path.join(vault, d, e)
+        if (
+            e.startswith(".")
+            or (os.path.islink(full) and os.path.commonpath([root, os.path.realpath(full)]) != root)
+            or (e == MAPS and is_repo_root(vault, d))
+            or (not d and e in (CONFIG, TOPICS))
+        ):
             continue
-        (dirs if os.path.isdir(os.path.join(vault, d, e)) else files).append(e)
+        (dirs if os.path.isdir(full) else files).append(e)
     return dirs, files
 
 

@@ -1,8 +1,6 @@
 """Hot files and drift verification: which summaries are due a check against a file."""
 
 import os
-import re
-from urllib.parse import unquote
 
 from .files import join, read, write
 from .frontmatter import (
@@ -17,7 +15,7 @@ from .frontmatter import (
 )
 from .git import blob_text, changes, git_hashes, history, iso
 from .index import RELATED_RE, index_targets
-from .links import MDLINK_RE, outside_code
+from .links import MDLINK_RE, link_target, outside_code
 from .notes import agent_files, note_type
 from .summaries import SUMMARY_TYPE, expected, now, summaries
 
@@ -37,15 +35,12 @@ def citations(vault):
             if block:
                 citers[rel] = block
     for f, text in citers.items():
-        here = os.path.dirname(f)
 
         def scan(s):
             for m in MDLINK_RE.finditer(s):
-                url = m.group(3)
-                if re.match(r"[a-z][a-z0-9+.-]*:", url, re.I) or url.startswith("#"):
-                    continue
-                p = os.path.normpath(join(here, unquote(url.partition("#")[0])))
-                refs.setdefault(p, {})[f] = refs.get(p, {}).get(f, 0) + 1
+                p = link_target(vault, f, m.group(3))
+                if p:
+                    refs.setdefault(p, {})[f] = refs.get(p, {}).get(f, 0) + 1
             return s
 
         outside_code(text, scan)

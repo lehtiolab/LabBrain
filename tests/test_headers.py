@@ -24,7 +24,7 @@ def header(path):
 
 
 def about(vault, rel):
-    return [msg for p, msg in check(vault) if p == rel]
+    return [msg for p, msg in check(vault, {}) if p == rel]
 
 
 def insert(path, before, lines):
@@ -69,10 +69,10 @@ def test_index_never_writes_a_header_yaml_cannot_read(vault, git_env):
 
 
 def test_one_impossible_date_does_not_stop_check(vault, git_env):
-    before = check(vault)
+    before = check(vault, {})
     note(vault / "Garden" / "Soil" / "Dates.md", "type: Note\ndate: 2026-02-30")
     note(vault / "Garden" / "Soil" / "Nested.md", "type: Note\nseen: { on: 2026-13-01 }")
-    after = check(vault)
+    after = check(vault, {})
     assert [p for p in before if p not in after] == []
     for name, problem in {
         "Dates.md": "date: 2026-02-30 (day is out of range for month)",
@@ -210,6 +210,13 @@ def test_drift_stamp_and_links_leave_a_broken_summary(vault):
     code, out, changed = refused(vault, "links")
     assert (code, header(vault / SUMMARY)) == (1, before)
     assert "Garden/Tomatoes.md" in changed  # links in the text are still rewritten
+    assert "not rewritten: %s: %s" % (SUMMARY, COLON) in out
+
+
+def test_topics_leaves_a_broken_header(vault):
+    insert(vault / SUMMARY, "generated", "note: Beans: a trial\n")
+    code, out, changed = refused(vault, "topics", *BY, SUMMARY, "garden")
+    assert (code, changed) == (1, [])
     assert "not rewritten: %s: %s" % (SUMMARY, COLON) in out
 
 

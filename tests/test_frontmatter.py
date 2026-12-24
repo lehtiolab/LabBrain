@@ -6,17 +6,22 @@ import pytest
 from labbrain.okf.frontmatter import (
     BadHeader,
     content_hash,
+    drift_lines,
+    encoded,
     fm_blocks,
     fm_drift,
     fm_get,
     fm_list,
+    fm_paths,
     fm_sources,
     set_fm_block,
     split_fm,
+    to_url,
     with_fm,
     yaml_problem,
     ys,
 )
+from labbrain.okf.summaries import children_lines, parent_lines, source_lines
 
 HASH = "a" * 40
 
@@ -99,6 +104,32 @@ def test_content_hash_ignores_bookkeeping():
     b = "---\ndescription: D\ngenerated: { by: b, at: now }\n---\nbody"
     assert content_hash(a) == content_hash(b)
     assert content_hash(a) != content_hash(a.replace("body", "body!"))
+
+
+def test_paths_are_written_percent_encoded():
+    """OKF 0.3 §6: a path is a URI reference. Read back, it is the path again; one written before
+    0.3, unencoded, reads the same."""
+    assert to_url("Seeds/Spice rack (old).md") == "Seeds/Spice%20rack%20%28old%29.md"
+    entry = dict(resource="My notes/A b.md", hash=HASH, at="2026-01-01T00:00:00Z", by="agent/test")
+    fm = "\n".join(
+        source_lines([("My notes/A b.md", HASH)])
+        + drift_lines([entry])
+        + parent_lines("../Top level_summary.md")
+        + children_lines(["Sub dir/Sub dir_summary.md"])
+    )
+    assert f"  - {{ resource: My%20notes/A%20b.md, hash: {HASH} }}" in fm
+    assert fm_sources(fm) == [("My notes/A b.md", HASH)]
+    assert fm_drift(fm)[0]["resource"] == "My notes/A b.md"
+    assert [v for _, v in fm_paths(fm)] == [
+        "My%20notes/A%20b.md",
+        "My%20notes/A%20b.md",
+        "../Top%20level_summary.md",
+        "Sub%20dir/Sub%20dir_summary.md",
+    ]
+    assert all(encoded(v) for _, v in fm_paths(fm))
+    old = "sources:\n  - { resource: A b.md, hash: %s }" % HASH
+    assert fm_sources(old) == [("A b.md", HASH)]
+    assert not encoded(fm_paths(old)[0][1])
 
 
 def test_every_key_yaml_allows_gets_its_own_lines():

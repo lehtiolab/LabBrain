@@ -19,6 +19,7 @@ There is one module per subject, in `src/labbrain/okf/`:
 
 | module | holds |
 |---|---|
+| `config.py` | the wiki's own config: `labbrain.yaml` and `topics.yaml` |
 | `files.py` | reading, writing and walking the wiki's files; which files count as text |
 | `frontmatter.py` | reading frontmatter with PyYAML, and writing it back as the lines people wrote |
 | `git.py` | every call to git: blob hashes, history, the repos inside the wiki |
@@ -27,6 +28,14 @@ There is one module per subject, in `src/labbrain/okf/`:
 | `links.py` | wikilinks, broken links, and carrying hashes past link-only edits |
 | `index.py` | the generated `index.md` listings |
 | `drift.py` | hot files and drift checks |
+| `canvas.py` | pictures of JSON and YAML data, in `_maps/` |
+| `hierarchy.py` | the folder summaries as one tree, with the links between them |
+| `graph.py` | the wiki's graph: its ingested files, edges, the links it proposes, the rejections, and the cache of what each file holds |
+| `curate.py` | the graph agent's work list, from the graph |
+| `topics.py` | topics written into headers: from the vocabulary first, a few new ones at a time |
+| `vocabulary.py` | `topics.yaml` grown from the files: new topics added at its end, and what waits for review |
+| `search.py` | code-only search over the graph: headers, full text, links |
+| `page.py` | the graph page; its HTML and JavaScript are in `graph_page.html` beside it |
 | `check.py` | `check`: every conformance test at once |
 
 `src/labbrain/cli.py` is the command line. It reads the settings, finds the wiki, calls functions

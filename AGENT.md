@@ -44,12 +44,21 @@ with no remote, never pushed. `labbrain` commands touch only the wiki.
 | part | role | state |
 |---|---|---|
 | `labbrain.okf` | OKF v0.3 mechanics: frontmatter, git hashes, summaries, links, `index.md`, drift, check | works |
-| `labbrain.cli` | `labbrain <command>`, 9 commands; reads the settings | works |
-| `env/` | `.env.example`; a person's `.env` (`LABBRAIN_CONTRIBUTOR`, `LABBRAIN_VAULT`, `LABBRAIN_ANNOTATE`) | works |
+| `labbrain.okf.curate` | the graph agent's work list, from the graph; proposed links listed for their authors | experimental: being tried out |
+| `labbrain.okf.topics` | topics written into headers: from `topics.yaml` first, at most 3 new per file, vetoed ones refused; a raw note only with `annotate: true`, recorded in `annotated` | experimental: being tried out |
+| `labbrain.okf.vocabulary` | `topics.yaml` grown from the files: topics in use added at its end with `status: new`, never rewritten; people review (synonyms, narrower, merges, vetoes) | experimental: being tried out |
+| `labbrain.okf.search` | code-only search over the graph: headers, then full text, then links | experimental: being tried out |
+| `labbrain.okf.graph`, `.page` | the wiki's graph in `_maps/graph.json`: ingested files only (a header with a type, listed in their folder's `index.md`); a cache, rebuilt from changed files only, never committed; links proposed by code from shared topics, drawn dashed on the page from `graph_page.html` | experimental: being tried out |
+| `_maps/rejected.jsonl` | the proposed links people turned down, through `labbrain reject`: not a cache, and lost with `_maps/`; moves to `patterns/` later | experimental: being tried out |
+| `labbrain.okf.canvas`, `.hierarchy` | pictures of JSON and YAML data in `_maps/` (an Obsidian canvas or a web page), and the summaries as one tree to draw | experimental: being tried out |
+| `labbrain.cli` | `labbrain <command>`, 17 commands; reads the settings | works |
+| `labbrain.okf.config` | the wiki's own config: `labbrain.yaml` and `topics.yaml` at its root | works |
+| `env/` | `.env.example`; a person's `.env` (`LABBRAIN_CONTRIBUTOR`, `LABBRAIN_VAULT`, `LABBRAIN_ANNOTATE`, `LABBRAIN_VIEW`) | works |
 | `docs/` | how-to guides, usage, configuration; no per-function reference yet | first versions |
-| `skills/` | `search`, `okf-conventions`, `summary-writing`, `index`, `drift` | first versions |
+| `skills/` | `search`, `okf-conventions`, `summary-writing`, `index`, `drift`; `canvas`, `graph` | first versions; `canvas` and `graph` experimental |
 | `patterns/` | trace and pattern formats, dummy examples | draft; no code writes them yet |
-| *(planned)* | `llm()` with the model and preferences settings, the jobs, the night-run dispatcher, the version-control worker ([design](docs/version-control-agent.md)), search code, an MCP server | not started |
+| *(planned)* | `llm()` with the model and preferences settings, the jobs, the night-run dispatcher, the version-control worker ([design](docs/version-control-agent.md)), an MCP server | not started |
+| *(wish list)* | finding relations between subjects that aren't obvious: the power of the graph; code proposes links from shared topics only | not started |
 | *(separate feature)* | task boards (Kanban): an Obsidian plugin's format, maybe a front-end feature later | not started; no board handling in the core |
 
 **One entry point:** `labbrain`, the same as `python -m labbrain`.
@@ -66,6 +75,8 @@ skills and patterns come back here by pull request; raw traces never do.
 - **Code fills in whatever can be worked out from names, paths, dates, hashes or fixed text.** The
   model writes only what needs a note read.
 - **Code chooses file paths, never the model.**
+- **Every link is followed through `links.link_target` (or `in_wiki`), as OKF 0.3 reads it;** a
+  link or symlink out of the wiki is never read. Every path labbrain writes goes through `to_url`.
 - **A raw note's text is never rewritten.** `links` rewrites its link syntax; its header gains
   metadata only through `labbrain` commands. `generated` stays the author's. Everything else
   agent-written goes in summaries, `index.md` blocks and logs.
@@ -112,8 +123,10 @@ from arguments and the environment: never hardcode URLs, keys, paths or people. 
 **A function is a capsule: everything it needs is in its arguments.**
 - Configuration is read once, at the edge (`cli.py`), and passed down. Nothing below it reads
   `os.environ` or `env/.env`.
-- **Settings are about the person, never the wiki.** A wiki-wide rule (thresholds, note types) is
-  not a setting: it would mean different things depending on who ran the job.
+- **Two levels of configuration.** A person's settings (`env/.env`) are about the person. A rule for
+  the whole wiki goes in `labbrain.yaml` or `topics.yaml` at the wiki root, committed and the same
+  for everyone; no setting overrides it, or it would mean different things depending on who ran the
+  job. Both are read once, in `cli.py`, and passed down field by field.
 - **A long signature beats a config object.** Nine named arguments are honest; a bag hides which
   fields are used.
 - **The tell is untestability.** A function that reads its own module can only be tested by patching.
@@ -208,6 +221,11 @@ and silently carried into projects where it doesn't apply.
     names it.** A case the fixture stops reaching then fails loudly, instead of passing unseen.
   - **The fixture's `.gitignore` is written by `conftest.py`.** Committed inside
     `tests/fixtures/vault/`, it would hide files from this repo.
+- **A real wiki is a test bed, never the template.** Other labs' wikis will look nothing like the
+  one a change is tried on: code, skills and docs stay general, and examples come from the fixture.
+- **A wiki runs labbrain from its own checkout of this repo, never from this working copy,** as the
+  wiki's own AGENT.md says. Read that first; run nothing on a real wiki from here unless asked, and
+  then say which checkout ran it. Nothing about one wiki goes in this repo, its log included.
 - **`.gitignore` is a denylist:** a new file is tracked unless a rule says otherwise.
   `patterns/traces/` is denied, because real traces contain a lab's data. `env/.env` is denied and
   `env/.env.example` let back in.

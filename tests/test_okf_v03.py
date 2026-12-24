@@ -11,7 +11,7 @@ META = "title: Test garden\ndescription: Notes from a test garden.\nlicense: CC-
 
 def about(vault, rel):
     """check's problems with one file."""
-    return [msg for p, msg in check(vault) if p == rel]
+    return [msg for p, msg in check(vault, {}) if p == rel]
 
 
 def test_a_bundle_root_index_may_carry_bundle_metadata(vault, git_env):
