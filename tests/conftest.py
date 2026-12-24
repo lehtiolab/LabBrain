@@ -11,7 +11,6 @@ import pytest
 
 HERE = Path(__file__).parent
 FIXTURE = HERE / "fixtures" / "vault"
-REFERENCE = HERE / "reference" / "okf_vault.sh"
 NOW = int(time.time())
 DAY = 86400
 
@@ -28,8 +27,6 @@ ENV.update(
     GIT_COMMITTER_NAME="Test",
     GIT_COMMITTER_EMAIL="test@example.org",
     TZ="UTC",
-    # The reference script runs `python3` from PATH: make it the interpreter under test.
-    PATH=os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", ""),
 )
 
 
@@ -43,16 +40,27 @@ def git(repo, *args, at=None):
     subprocess.run(["git", *args], cwd=repo, env=env, check=True, capture_output=True)
 
 
-def reference(vault, *args):
-    """Run the unchanged okf_vault.sh on vault."""
-    return subprocess.run(
-        ["sh", str(REFERENCE), *args, "--vault", str(vault)],
+def labbrain(vault, *args):
+    """Run labbrain on vault the way it is used, in a process of its own: (exit status, output)."""
+    p = subprocess.run(
+        [sys.executable, "-m", "labbrain", *args, "--vault", str(vault)],
         cwd=vault,
         env=ENV,
-        check=True,
         capture_output=True,
         text=True,
     )
+    return p.returncode, p.stdout
+
+
+def snapshot(vault):
+    """Every file outside .git, by path."""
+    files = {}
+    for root, dirs, names in os.walk(vault):
+        dirs[:] = [d for d in dirs if d != ".git"]
+        for n in names:
+            p = Path(root, n)
+            files[str(p.relative_to(vault))] = p.read_bytes().decode("utf-8", "replace")
+    return files
 
 
 def append(path, text):
@@ -73,16 +81,9 @@ def vault_template(tmp_path_factory):
         git(repo, "init", "-q", "-b", "main")
         git(repo, "add", "-A")
         git(repo, "commit", "-q", "-m", "notes", at=NOW - 20 * DAY)
-    reference(
-        vault,
-        "stamp",
-        "--by",
-        "agent/test",
-        "Garden/Garden_summary.md",
-        "Garden/Soil/Soil_summary.md",
-        "Shelf/Shelf_summary.md",
-    )
-    reference(vault, "index")
+    summaries = "Garden/Garden_summary.md", "Garden/Soil/Soil_summary.md", "Shelf/Shelf_summary.md"
+    assert labbrain(vault, "stamp", "--by", "agent/test", *summaries)[0] == 0
+    assert labbrain(vault, "index")[0] == 0
     for repo in (vault, shelf):
         git(repo, "add", "-A")
         git(repo, "commit", "-q", "-m", "summaries", at=NOW - 19 * DAY)
